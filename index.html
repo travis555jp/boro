@@ -1,0 +1,2127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<title>ボロ校舎大決戦</title>
+<style>
+  :root{
+    --bg:#0d1416; --bg2:#122327;
+    --panel:rgba(9,17,19,0.90);
+    --ink:#eef3f2; --dim:#8fa6a8;
+    --teal:#5bb3ab; --amber:#e3a94e;
+    --hair:rgba(120,160,160,0.16);
+    --mincho:"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif;
+    --gothic:"Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Noto Sans JP",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--gothic);
+    overflow:hidden;
+    user-select:none;-webkit-user-select:none;
+  }
+  #stage{
+    position:fixed; inset:0;
+    display:flex; flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 16px);
+    background:
+      radial-gradient(120% 80% at 50% -10%, #1a3034 0%, var(--bg2) 38%, var(--bg) 78%);
+  }
+  /* faint flooded-floor reflection at the bottom */
+  #stage::after{
+    content:""; position:absolute; left:0; right:0; bottom:0; height:34%;
+    background:linear-gradient(to top, rgba(40,90,92,0.16), transparent);
+    pointer-events:none; z-index:0;
+  }
+  /* ---- scene art layer (signature visuals) ---- */
+  #art{
+    position:absolute; left:0; right:0; top:0; height:64%;
+    z-index:1; overflow:hidden; opacity:1; transition:opacity .25s ease;
+  }
+  #art svg{ width:100%; height:100%; display:block; }
+  #art::before{ content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(to bottom, rgba(7,12,13,.62), transparent 24%); }
+  #art::after{ content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(to top, var(--bg), transparent 44%); }
+  #titleart{ position:absolute; inset:0; opacity:.15; pointer-events:none; overflow:hidden; }
+  #titleart svg{ width:100%; height:100%; }
+  .overlay{ overflow:hidden; }
+  @media (prefers-reduced-motion: reduce){ #art{ transition:none; } }
+
+  .eyebrow{
+    font-size:11px; letter-spacing:.34em; color:var(--teal);
+    text-transform:none; font-weight:600;
+    opacity:.9; min-height:16px;
+  }
+  .topbar{display:flex; justify-content:space-between; align-items:center; gap:12px; z-index:3;}
+  .restart{
+    font-family:var(--gothic); font-size:11px; letter-spacing:.15em;
+    color:var(--dim); background:none; border:1px solid var(--hair);
+    border-radius:999px; padding:5px 11px; cursor:pointer;
+  }
+  .restart:active{color:var(--ink);}
+
+  .spacer{flex:1 1 auto; min-height:8px;}
+
+  /* ---- text box (signature: water line on top edge) ---- */
+  .box{
+    position:relative; z-index:2;
+    background:var(--panel);
+    border:1px solid var(--hair);
+    border-radius:14px;
+    padding:20px 18px 18px;
+    min-height:39vh; max-height:calc(100vh - 84px);
+    overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+    display:flex; flex-direction:column;
+    backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
+    box-shadow:0 -2px 40px rgba(0,0,0,.45);
+  }
+  .box::before{ /* the waterline */
+    content:""; position:absolute; left:14px; right:14px; top:1px; height:2px;
+    background:linear-gradient(90deg,transparent,var(--teal),transparent);
+    opacity:.6; animation:shimmer 4.5s ease-in-out infinite;
+  }
+  @keyframes shimmer{0%,100%{opacity:.25}50%{opacity:.7}}
+
+  .speaker{
+    align-self:flex-start;
+    font-family:var(--gothic); font-weight:700; font-size:14px;
+    color:#1a2a2c; background:var(--amber);
+    padding:3px 13px; border-radius:7px;
+    margin-bottom:12px; letter-spacing:.04em;
+    box-shadow:0 1px 0 rgba(0,0,0,.3);
+    min-height:0;
+  }
+  .speaker.hidden{visibility:hidden; height:0; margin:0; padding:0;}
+
+  .text{
+    font-family:var(--mincho);
+    font-size:19px; line-height:2.0; letter-spacing:.02em;
+    color:var(--ink); flex:1 1 auto;
+    text-shadow:0 1px 2px rgba(0,0,0,.5);
+  }
+  .text.dialogue{ color:#f2efe6; }
+  .caret{ color:var(--amber); font-weight:700; }
+
+  .drip{
+    align-self:flex-end; margin-top:8px; height:18px;
+    color:var(--amber); font-size:13px; opacity:0;
+    transition:opacity .3s;
+  }
+  .drip.show{opacity:.85; animation:drip 1.6s ease-in-out infinite;}
+  @keyframes drip{0%{transform:translateY(0);opacity:.3}45%{transform:translateY(4px);opacity:.95}100%{transform:translateY(0);opacity:.3}}
+
+  /* ---- choices / explore ---- */
+  .menu{ position:relative; z-index:4; display:flex; flex-direction:column; gap:10px; margin-top:14px;}
+  .opt{
+    font-family:var(--gothic); font-size:16px; text-align:left;
+    color:var(--ink); background:rgba(20,40,42,0.72);
+    border:1px solid var(--hair); border-left:3px solid var(--teal);
+    border-radius:10px; padding:14px 15px; cursor:pointer;
+    line-height:1.5; transition:border-color .15s, background .15s, transform .05s;
+  }
+  .opt:active{ transform:translateY(1px); }
+  .opt:hover,.opt:focus-visible{ border-left-color:var(--amber); background:rgba(30,55,55,0.85); outline:none;}
+  .opt.done{ color:var(--dim); border-left-color:var(--hair); background:rgba(16,28,30,0.6); cursor:default;}
+  .opt.done::after{content:"  ✓ 済"; color:var(--teal); font-size:12px; letter-spacing:.1em;}
+  .opt.finish{
+    border-left:0; border:1px solid var(--amber); color:var(--amber);
+    text-align:center; font-weight:700; letter-spacing:.08em;
+    position:sticky; bottom:0; background:rgba(11,18,20,0.96);
+    box-shadow:0 -10px 18px rgba(9,15,16,0.92);
+  }
+  .opt.finish:hover,.opt.finish:focus-visible{ background:rgba(227,169,78,.12); }
+  .opt small{ display:block; color:var(--dim); font-size:12px; margin-top:3px; letter-spacing:.04em;}
+
+  /* ---- title / ending ---- */
+  .overlay{
+    position:fixed; inset:0; z-index:10;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:32px;
+    background:radial-gradient(120% 90% at 50% 30%, #16292d 0%, #0b1113 70%);
+  }
+  .logo{
+    font-family:var(--mincho); font-weight:600;
+    font-size:clamp(34px,11vw,58px); letter-spacing:.06em; line-height:1.2;
+    color:var(--ink); text-shadow:0 2px 18px rgba(91,179,171,.35);
+  }
+  .logo .drop{ color:var(--teal); }
+  .tagline{ font-family:var(--gothic); color:var(--dim); font-size:13px; letter-spacing:.22em; margin-top:18px;}
+  .start{
+    margin-top:40px; font-family:var(--gothic); font-size:16px; letter-spacing:.18em;
+    color:#0d1416; background:var(--amber); border:0; border-radius:999px;
+    padding:14px 34px; cursor:pointer; font-weight:700;
+    box-shadow:0 6px 24px rgba(227,169,78,.3);
+  }
+  .start:active{ transform:translateY(1px); }
+  .endtag{ font-family:var(--gothic); font-size:12px; letter-spacing:.3em; color:var(--amber); margin-bottom:14px;}
+  .endtitle{ font-family:var(--mincho); font-size:clamp(24px,7vw,34px); color:var(--ink); line-height:1.4;}
+
+  @media (prefers-reduced-motion: reduce){
+    .box::before,.drip.show{animation:none;}
+  }
+  /* ---- character standees ---- */
+  #char{position:absolute;right:0;bottom:34vh;height:52vh;max-width:64%;z-index:1;pointer-events:none;opacity:0;transform:translateY(10px);transition:opacity .3s ease,transform .3s ease,filter .3s ease;filter:drop-shadow(0 8px 16px rgba(0,0,0,.55));}
+  #char svg{height:100%;width:auto;display:block;}
+  #char.show{opacity:1;transform:translateY(0);}
+  #char.dim{opacity:.42;filter:grayscale(.35) brightness(.7) drop-shadow(0 8px 16px rgba(0,0,0,.55));}
+  @media (prefers-reduced-motion: reduce){#char{transition:opacity .2s;transform:none;}}
+</style>
+</head>
+<body>
+<div id="stage" aria-hidden="false">
+  <div id="art"></div>
+  <div id="char"></div>
+  <div class="topbar">
+    <div class="eyebrow" id="eyebrow"></div>
+    <button class="restart" id="restartBtn" type="button">最初から</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="box">
+    <div class="speaker hidden" id="speaker"></div>
+    <div class="text" id="text"></div>
+    <div class="drip" id="drip">▼</div>
+    <div class="menu" id="menu" hidden></div>
+  </div>
+</div>
+
+<div class="overlay" id="title">
+  <div id="titleart"></div>
+  <div class="logo">ボロ校舎<span class="drop">大決戦</span></div>
+  <div class="tagline">水道管から始まる、職場サバイバル</div>
+  <button class="start" id="startBtn" type="button">はじめる</button>
+</div>
+
+<script>
+/* ===================== シナリオデータ ===================== */
+const SCENARIO = {
+  "meta": {
+    "title": "ボロ校舎大決戦",
+    "start": "prologue_1",
+    "protagonist": "ぼく"
+  },
+  "flags": {
+    "局長に従順": false,
+    "局長_固執の理由": false,
+    "局長_しがらみ": false,
+    "厚田_信頼": 0,
+    "大杉_金の本音": false,
+    "大杉_出資の条件": false,
+    "茶城_体面": false,
+    "茶城大杉_関係": false,
+    "大庭_現状維持": false,
+    "大庭_逆鱗": false,
+    "小松_私情": false,
+    "校舎_老朽化の深刻さ": false,
+    "業者メモ": false,
+    "下剋上進行度": 0,
+    "学生_守る": 0,
+    "証拠写真": false,
+    "議事録": "",
+    "ch1_stance": "",
+    "ch1_clash": "",
+    "ch3_choice": "",
+    "切る相手": "",
+    "self_mode": "",
+    "説得力": 0
+  },
+  "scenes": {
+    "prologue_1": {
+      "type": "narrative",
+      "title": "序章「破裂」",
+      "next": "prologue_choice",
+      "lines": [
+        {
+          "text": "その日も、いつもの専門学校だった。ぼくはこの学校の、ただの一職員だ。ただ——なぜかいつも、トラブルの第一発見者になる。"
+        },
+        {
+          "text": "事件は午後二時、実習室で起きた。ゴッ、という鈍い音。次の瞬間、床下から水が噴き出した。"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "えっ、ちょ、うわ——!?"
+        },
+        {
+          "speaker": "厚田",
+          "text": "ちょっと、これ水道管!? ……うわ最悪、また校舎が壊れた"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "と、とにかく業者ですよね。急ぎで来てくれるとこ、今すぐ呼びます!"
+        },
+        {
+          "text": "近所の業者に電話。「三十分で行けます」。——この判断が、地獄の入り口だとも知らずに。"
+        },
+        {
+          "speaker": "真城局長",
+          "text": "業者……? きみ、いま、業者を呼んだのかい?"
+        },
+        {
+          "speaker": "真城局長",
+          "text": "ダメだダメだダメだ——!! お抱え業者でないとダメなんだ! あそこじゃないと、まずいんだ!"
+        }
+      ]
+    },
+    "prologue_choice": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "たかが水道管の修理で、なぜそこまで。"
+        }
+      ],
+      "choices": [
+        {
+          "label": "言われた通り、業者に断りの電話を入れる",
+          "set": {
+            "局長に従順": true
+          },
+          "next": "prologue_a"
+        },
+        {
+          "label": "「なぜダメなんですか?」と食い下がる",
+          "set": {
+            "局長_固執の理由": true
+          },
+          "next": "prologue_b"
+        },
+        {
+          "label": "ひとまず黙って、厚田さんと様子をうかがう",
+          "inc": {
+            "厚田_信頼": 1
+          },
+          "next": "prologue_c"
+        }
+      ]
+    },
+    "prologue_a": {
+      "type": "narrative",
+      "next": "prologue_2",
+      "lines": [
+        {
+          "text": "ぼくは言われるまま、業者に断りの電話を入れた。"
+        },
+        {
+          "speaker": "真城局長",
+          "text": "ありがとう、助かったよ。……いやあ、すごいね、きみは聞き分けがいい"
+        },
+        {
+          "text": "だが足元では、水が変わらず噴き出し続けている。何ひとつ解決していない。"
+        }
+      ]
+    },
+    "prologue_b": {
+      "type": "narrative",
+      "next": "prologue_2",
+      "lines": [
+        {
+          "speaker": "ぼく",
+          "text": "待ってください。なんで、その業者じゃダメなんですか?"
+        },
+        {
+          "speaker": "真城局長",
+          "text": "な……っ、それは、その、とにかくダメなものはダメなんだ!"
+        },
+        {
+          "text": "普段は語気を強めない人が、目を泳がせている。何かを隠している。"
+        }
+      ]
+    },
+    "prologue_c": {
+      "type": "narrative",
+      "next": "prologue_2",
+      "lines": [
+        {
+          "text": "ぼくは何も言わず、隣の厚田さんと目だけで会話した。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "あなた、現場の勘いいわね。あの人があんなに焦るの、十年で初めて見た"
+        }
+      ]
+    },
+    "prologue_2": {
+      "type": "narrative",
+      "next": "prologue_water",
+      "lines": [
+        {
+          "text": "押し問答している間にも、水位はじわじわ上がっていく。廊下の方から、実習を終えた学生たちのざわめきが近づいてきた。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "とにかく水! ……それと、まだ近くに学生がいる。どうする?"
+        }
+      ]
+    },
+    "prologue_water": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ まず何をする?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "厚田さんと元栓を探して、自力で止める",
+          "sub": "現実的に動く",
+          "inc": {
+            "厚田_信頼": 1
+          },
+          "next": "prologue_3"
+        },
+        {
+          "label": "学生を先に廊下へ避難させる",
+          "sub": "人が最優先",
+          "inc": {
+            "学生_守る": 1
+          },
+          "next": "prologue_3"
+        },
+        {
+          "label": "スマホで現状を撮っておく",
+          "sub": "証拠を残す",
+          "set": {
+            "証拠写真": true
+          },
+          "next": "prologue_3"
+        }
+      ]
+    },
+    "prologue_3": {
+      "type": "narrative",
+      "next": "ch1_intro",
+      "lines": [
+        {
+          "text": "とりあえずの混乱が一段落したころ。騒ぎは校舎中に伝わり、聞き慣れた(そして面倒な)足音が、次々と近づいてきた。"
+        }
+      ]
+    },
+    "ch1_intro": {
+      "type": "narrative",
+      "title": "第1章「応急処置 vs 業者問題」",
+      "next": "ch1_clash",
+      "lines": [
+        {
+          "text": "濃い面々が、水浸しの実習室に集結する。"
+        },
+        {
+          "speaker": "小松",
+          "text": "はいはい元栓どこ。……あー、今日これ長引く? 私このあと予定あるんだけど"
+        },
+        {
+          "speaker": "大杉",
+          "text": "うわぁ……これ、修理いくらかかんの。やだやだ、金の話はやだ"
+        },
+        {
+          "speaker": "茶城",
+          "text": "これ外に漏れたらどうするの!? いっそ建て替えた方が——"
+        },
+        {
+          "speaker": "大庭",
+          "text": "建て替えなんてとんでもない。昔はバケツ一つで乗り切ったのよ。あなたたち、贅沢"
+        }
+      ]
+    },
+    "ch1_clash": {
+      "type": "narrative",
+      "next": "ch1_clash_choice",
+      "lines": [
+        {
+          "speaker": "茶城",
+          "text": "その『昔は』で何年止まってきたんですか。だからボロいんですよ!"
+        },
+        {
+          "speaker": "大庭",
+          "text": "なんですって!? 私への侮辱は学校への侮辱よ!!"
+        },
+        {
+          "speaker": "小松",
+          "text": "はいはい二人とも、水。まず水ね。私四時に出たいの"
+        },
+        {
+          "text": "犬猿の二人が火花を散らし、小松は早くも帰る算段。全員の視線が、なぜか議事録係のぼくに集まる。"
+        }
+      ]
+    },
+    "ch1_clash_choice": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ この言い争い、どうする?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "二人の間に入って仲裁する",
+          "sub": "場を鎮める",
+          "inc": {
+            "厚田_信頼": 1
+          },
+          "set": {
+            "ch1_clash": "仲裁"
+          },
+          "next": "ch1_explore"
+        },
+        {
+          "label": "茶城さんに同調する",
+          "sub": "建て替えに前向き",
+          "set": {
+            "ch1_clash": "茶城",
+            "茶城_体面": true
+          },
+          "next": "ch1_explore"
+        },
+        {
+          "label": "大庭さんの顔を立てる",
+          "sub": "角を立てない",
+          "set": {
+            "ch1_clash": "大庭",
+            "大庭_現状維持": true
+          },
+          "next": "ch1_explore"
+        },
+        {
+          "label": "黙ってメモを取る",
+          "sub": "傍観して記録",
+          "set": {
+            "ch1_clash": "傍観"
+          },
+          "next": "ch1_explore"
+        }
+      ]
+    },
+    "ch1_explore": {
+      "type": "explore",
+      "lines": [
+        {
+          "text": "混乱に乗じて、各人の本音や弱みを集められる。(任意・何度でも)"
+        }
+      ],
+      "done": {
+        "label": "▼ この場をどう収める?",
+        "next": "ch1_choice"
+      },
+      "commands": [
+        {
+          "id": "talk_kyokucho",
+          "label": "真城局長に話しかける",
+          "once": true,
+          "set": {
+            "局長_固執の理由": true
+          },
+          "lines": [
+            {
+              "speaker": "ぼく",
+              "text": "局長、なんでそこまでお抱え業者にこだわるんですか?"
+            },
+            {
+              "speaker": "真城局長",
+              "text": "いやあ、昔からの付き合いでね。……付き合い、というか、その、まあ、いろいろあってね"
+            },
+            {
+              "text": "よほど触れられたくない何かがあるらしい。〔局長_固執の理由〕"
+            }
+          ]
+        },
+        {
+          "id": "talk_komatsu",
+          "label": "小松部長に話しかける",
+          "once": true,
+          "set": {
+            "小松_私情": true
+          },
+          "lines": [
+            {
+              "speaker": "小松",
+              "text": "正直ね、この校舎がどうなろうと、私は教務さえ回ればいい。あ、今の、オフレコね"
+            },
+            {
+              "text": "“早く帰れる”が、この人を動かす餌になりそうだ。〔小松_私情〕"
+            }
+          ]
+        },
+        {
+          "id": "talk_oosugi",
+          "label": "大杉“社長”に話しかける",
+          "once": true,
+          "set": {
+            "大杉_金の本音": true
+          },
+          "lines": [
+            {
+              "speaker": "大杉",
+              "text": "金は“ある”んじゃない、“守る”もんなの。……で、何の話だっけ。あ、出さないよ俺は"
+            },
+            {
+              "text": "「条件次第では動く」含みも見えた。〔大杉_金の本音〕"
+            }
+          ]
+        },
+        {
+          "id": "talk_chashiro",
+          "label": "茶城広報長に話しかける",
+          "once": true,
+          "set": {
+            "茶城_体面": true
+          },
+          "lines": [
+            {
+              "speaker": "茶城",
+              "text": "学校は“見え方”が命なの。……それに、お金さえ何とかなれば、ね"
+            },
+            {
+              "text": "ちらり、と大杉さんの方を見る。体面のためなら手段を選ばない目だ。〔茶城_体面〕"
+            }
+          ]
+        },
+        {
+          "id": "talk_ooba",
+          "label": "大庭元部長に話しかける",
+          "once": true,
+          "set": {
+            "大庭_現状維持": true
+          },
+          "lines": [
+            {
+              "speaker": "大庭",
+              "text": "壊すなんて言う人は、この学校を愛してない! ……あなた、まさかそっち側じゃ?"
+            },
+            {
+              "text": "引き金は“昔を否定する言葉”。逆に立てれば味方にもなる。〔大庭_現状維持〕"
+            }
+          ]
+        },
+        {
+          "id": "talk_atsuta",
+          "label": "厚田に相談する",
+          "once": true,
+          "inc": {
+            "厚田_信頼": 1
+          },
+          "lines": [
+            {
+              "speaker": "厚田",
+              "text": "あなたが一人で抱えなくていい。あなたが動くなら、私は手伝う"
+            },
+            {
+              "text": "心強い相棒が、一人。〔厚田_信頼+1〕"
+            }
+          ]
+        },
+        {
+          "id": "inspect_pipe",
+          "label": "【調べる】破裂箇所",
+          "once": true,
+          "set": {
+            "校舎_老朽化の深刻さ": true
+          },
+          "lines": [
+            {
+              "text": "錆びて薄くなった配管。一カ所直しても意味がない。校舎全体が、寿命なんだ。〔校舎_老朽化の深刻さ〕"
+            }
+          ]
+        },
+        {
+          "id": "inspect_board",
+          "label": "【調べる】掲示板の業者連絡先",
+          "once": true,
+          "set": {
+            "業者メモ": true
+          },
+          "lines": [
+            {
+              "text": "黄ばんだ名刺。「(株)〇〇工務店」——局長の言う“お抱え業者”。社名の下に、手書きの走り書き。『…光の…』? 読めない。〔業者メモ〕"
+            }
+          ]
+        }
+      ]
+    },
+    "ch1_choice": {
+      "type": "choice",
+      "lines": [],
+      "choices": [
+        {
+          "label": "小松部長に従い、まず水を止めることに集中する",
+          "set": {
+            "ch1_stance": "現実派"
+          },
+          "next": "ch1_after"
+        },
+        {
+          "label": "茶城の「建て替え」論に乗る",
+          "set": {
+            "ch1_stance": "刷新派",
+            "茶城_体面": true
+          },
+          "next": "ch1_after"
+        },
+        {
+          "label": "局長を立てて「お抱え業者を待つ」と言う",
+          "set": {
+            "ch1_stance": "従順",
+            "局長に従順": true
+          },
+          "next": "ch1_after"
+        },
+        {
+          "label": "厚田と組んで、まず全員を落ち着かせる",
+          "set": {
+            "ch1_stance": "相棒"
+          },
+          "inc": {
+            "厚田_信頼": 1
+          },
+          "next": "ch1_after"
+        }
+      ]
+    },
+    "ch1_after": {
+      "type": "narrative",
+      "next": "ch2_intro",
+      "lines": [
+        {
+          "text": "どう動いても、結局その場は応急処置で凌ぐしかなかった。だが破裂箇所を見たぼくは、嫌でも気づいてしまう。"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "(これ……直しても、また壊れる。校舎そのものが、もう限界だ)"
+        },
+        {
+          "text": "“建て替え”という言葉が、現実味を帯びて忍び寄ってきた。"
+        }
+      ]
+    },
+    "ch2_intro": {
+      "type": "narrative",
+      "title": "第2章「建て替え論、勃発」",
+      "next": "ch2_minutes",
+      "lines": [
+        {
+          "text": "お抱え業者の見立ては非情だった。「配管も躯体も限界。直しても、また別のとこが破れます」。話は一気に「新校舎を建てるべきでは?」へ飛躍する。"
+        },
+        {
+          "text": "翌日、緊急会議。なぜかぼくは、また議事録係に任命されている。立場、ないはずなんだけど。"
+        }
+      ]
+    },
+    "ch2_minutes": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ 議事録、どう書く? (この記録は後で効いてくる)"
+        }
+      ],
+      "choices": [
+        {
+          "label": "公平に、ありのまま書く",
+          "set": {
+            "議事録": "公平"
+          },
+          "next": "ch2_meeting"
+        },
+        {
+          "label": "建て替え推進が通るよう、誘導気味に書く",
+          "set": {
+            "議事録": "刷新",
+            "茶城_体面": true
+          },
+          "next": "ch2_meeting"
+        },
+        {
+          "label": "現状維持に有利なように書く",
+          "set": {
+            "議事録": "現状",
+            "大庭_現状維持": true
+          },
+          "next": "ch2_meeting"
+        },
+        {
+          "label": "当たり障りなく、薄めて書く",
+          "set": {
+            "議事録": "無難"
+          },
+          "next": "ch2_meeting"
+        }
+      ]
+    },
+    "ch2_meeting": {
+      "type": "narrative",
+      "next": "ch2_oosugi",
+      "lines": [
+        {
+          "speaker": "茶城",
+          "text": "結論から言います。建て替え一択。あのボロ校舎、SNSに一枚上がっただけで終わりです"
+        },
+        {
+          "speaker": "大庭",
+          "text": "ハコモノに浮かれて。昔はね、雨漏りくらい、みんなで雑巾がけして乗り切ったの"
+        },
+        {
+          "speaker": "茶城",
+          "text": "その雑巾がけの写真が流出したら終わりだって言ってるんです!"
+        },
+        {
+          "speaker": "小松",
+          "text": "ねえ、結論だけ先に決めない? 私、四時には出たいの"
+        },
+        {
+          "text": "議論は早くも本筋から逸れていく。ぼくの議事録のペンが、止まらない。"
+        },
+        {
+          "speaker": "大杉",
+          "text": "建て替えって……億? 億の話してる? やだやだ、誰が出すのそれ"
+        },
+        {
+          "text": "だが金の話になった瞬間、大杉が髪をかき上げ、決め顔でこう続けた。"
+        },
+        {
+          "speaker": "大杉",
+          "text": "まあ? 俺が一肌脱ぐのも、やぶさかではないけど? ただし新校舎の名前は『大杉記念館』、エントランスに俺のいちごのロゴを——"
+        },
+        {
+          "speaker": "大庭",
+          "text": "悪趣味!"
+        },
+        {
+          "speaker": "茶城",
+          "text": "(小声で)……でも、お金は、お金よね"
+        },
+        {
+          "text": "微妙な沈黙。議事録係のぼくに、また視線が集まる。"
+        }
+      ]
+    },
+    "ch2_oosugi": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ 大杉の条件、どう捌く?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "乗っかって、出資を確保しにいく",
+          "sub": "金を引き出す",
+          "set": {
+            "大杉_出資の条件": true
+          },
+          "inc": {
+            "下剋上進行度": 1
+          },
+          "next": "ch2_atsuta"
+        },
+        {
+          "label": "やんわり突っぱねる",
+          "sub": "暴走を止める",
+          "next": "ch2_atsuta"
+        },
+        {
+          "label": "茶城さんに交渉を振る",
+          "sub": "二人にやらせる",
+          "set": {
+            "茶城大杉_関係": true
+          },
+          "next": "ch2_atsuta"
+        }
+      ]
+    },
+    "ch2_atsuta": {
+      "type": "narrative",
+      "next": "ch2_atsuta_choice",
+      "lines": [
+        {
+          "text": "議論が罵り合いに変わりかけたころ、厚田さんが、すっと手を挙げた。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "建てる建てないの前に。来週の在校生の実習、どこでやるんですか。それ、先に決めません?"
+        },
+        {
+          "text": "正論だった。だが、誰も聞いていない。茶城は鼻を鳴らし、大庭はそっぽを向く。厚田さんが、助けを求めるようにぼくを見た。"
+        }
+      ]
+    },
+    "ch2_atsuta_choice": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ 厚田さんの正論を?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "全力で援護する",
+          "sub": "学生の話を前に出す",
+          "inc": {
+            "厚田_信頼": 1,
+            "学生_守る": 1
+          },
+          "next": "ch2_explore"
+        },
+        {
+          "label": "そっと同意の相槌を打つ",
+          "sub": "控えめに支える",
+          "inc": {
+            "厚田_信頼": 1
+          },
+          "next": "ch2_explore"
+        },
+        {
+          "label": "空気を読んでスルーする",
+          "sub": "波風を立てない",
+          "next": "ch2_explore"
+        }
+      ]
+    },
+    "ch2_explore": {
+      "type": "explore",
+      "lines": [
+        {
+          "text": "紛糾に乗じて、終盤の決定打になる弱み(切り札)を引き出せる。(任意)"
+        }
+      ],
+      "done": {
+        "label": "会議を後にする",
+        "next": "ch3_intro"
+      },
+      "commands": [
+        {
+          "id": "lever_oosugi",
+          "label": "大杉に出資の条件を詰める",
+          "once": true,
+          "set": {
+            "大杉_出資の条件": true
+          },
+          "inc": {
+            "下剋上進行度": 1
+          },
+          "lines": [
+            {
+              "speaker": "大杉",
+              "text": "条件次第ね。命名権、ロゴ、あと……理事会に俺の席。それくらい当然でしょ?"
+            },
+            {
+              "text": "金は引き出せる。ただし見返りがエグい。〔大杉_出資の条件〕"
+            }
+          ]
+        },
+        {
+          "id": "lever_chashiro",
+          "label": "茶城に大杉との関係を探る",
+          "once": true,
+          "set": {
+            "茶城大杉_関係": true
+          },
+          "inc": {
+            "下剋上進行度": 1
+          },
+          "lines": [
+            {
+              "speaker": "茶城",
+              "text": "ただの協力関係よ。彼のお金と、私の企画。Win-Winでしょ?"
+            },
+            {
+              "text": "打算で繋がった同盟。崩すことも、利用することもできる。〔茶城大杉_関係〕"
+            }
+          ]
+        },
+        {
+          "id": "lever_kyokucho",
+          "label": "局長のしがらみを突く",
+          "once": true,
+          "set": {
+            "局長_しがらみ": true
+          },
+          "inc": {
+            "下剋上進行度": 1
+          },
+          "lines": [
+            {
+              "speaker": "真城局長",
+              "text": "あそこの社長にはね、昔、私が一番困ってたとき助けてもらった“借り”が……逆らえないんだよ"
+            },
+            {
+              "text": "〔局長_しがらみ〕全貌は終章で明かされる伏線。"
+            }
+          ]
+        },
+        {
+          "id": "lever_komatsu",
+          "label": "小松の本音を突く",
+          "once": true,
+          "set": {
+            "小松_私情": true
+          },
+          "inc": {
+            "下剋上進行度": 1
+          },
+          "lines": [
+            {
+              "speaker": "小松",
+              "text": "それ、殺し文句ね。いいわ、私は“いちばん早く終わる案”に乗る"
+            },
+            {
+              "text": "スピードを餌にすれば確実に釣れる。〔小松_私情・切り札化〕"
+            }
+          ]
+        },
+        {
+          "id": "lever_ooba",
+          "label": "大庭の地雷を確かめる",
+          "once": true,
+          "set": {
+            "大庭_逆鱗": true
+          },
+          "inc": {
+            "下剋上進行度": 1
+          },
+          "lines": [
+            {
+              "text": "“昔の否定”が引き金。踏めば暴走(妨害)、立てれば援護射撃。〔大庭_逆鱗〕劇薬。"
+            }
+          ]
+        }
+      ]
+    },
+    "ch3_intro": {
+      "type": "narrative",
+      "title": "第3章「責任のなすりつけ合い」",
+      "next": "ch3_blame",
+      "lines": [
+        {
+          "text": "数日後。何も決まらないまま、ボロ校舎は容赦しない。在校生は、狭い空き教室を間借りして実習を続けていた。"
+        },
+        {
+          "speaker": "学生",
+          "text": "先生……この学校、大丈夫なんですか? ちゃんと、卒業まで、あります……?"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "(……笑えなかった)"
+        },
+        {
+          "text": "そこへ理事長から最後通牒。「今週中に方針を出せ。出せないなら全員の評価に響く」。おまけに、地元メディアが取材を申し込んできた。"
+        },
+        {
+          "text": "追い詰められた六人は、ようやく一つにまとまった。——責任を、誰かに押し付けることに。"
+        },
+        {
+          "speaker": "茶城",
+          "text": "そもそも大庭さんが反対ばっかりするからでしょう!"
+        },
+        {
+          "speaker": "大庭",
+          "text": "私のせい!? あなたが煽るからよ!"
+        },
+        {
+          "speaker": "小松",
+          "text": "私は教務で手一杯。こっちに振らないで。あと今日も四時で——"
+        },
+        {
+          "speaker": "大杉",
+          "text": "俺は金の話しかしてないよ。決めんのは上でしょ、ねえ局長"
+        },
+        {
+          "speaker": "真城局長",
+          "text": "い、いやあ、私はその、お抱え業者さんと相談を……"
+        },
+        {
+          "text": "そして、逃げ場を探す全員の視線が、ある一点で、ぴたりと止まった。"
+        },
+        {
+          "speaker": "茶城",
+          "text": "……そもそも。最初に勝手に外部業者を呼んだの、あなたよね?"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "(え。ここで、ぼく?)"
+        }
+      ]
+    },
+    "ch3_blame": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ 全部おまえのせいだ、と言われた。どうする?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "素直に謝って場を収める",
+          "sub": "角を立てない",
+          "next": "ch3_setup"
+        },
+        {
+          "label": "理路整然と反論する",
+          "sub": "筋を通す",
+          "next": "ch3_setup"
+        },
+        {
+          "label": "厚田さんに助けを求める",
+          "sub": "相棒を頼る",
+          "inc": {
+            "厚田_信頼": 1
+          },
+          "next": "ch3_setup"
+        },
+        {
+          "label": "黙って受け止める",
+          "sub": "嵐が過ぎるのを待つ",
+          "next": "ch3_setup"
+        }
+      ]
+    },
+    "ch3_setup": {
+      "type": "narrative",
+      "next": "ch3_choice",
+      "lines": [
+        {
+          "text": "凍りつく会議室。誰かが何か言う前に、厚田さんが立ち上がった。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "いい加減にしてください。この人は、誰よりも先に動いた、唯一の人です。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "押し付け合ってる暇があるなら、誰か一人くらい、本気で動いたらどうですか。"
+        },
+        {
+          "text": "しん、と静まる。やがて全員の視線が、今度は期待と打算をこめて、ぼくに集まった。"
+        },
+        {
+          "text": "——どうやら、この地獄を動かせるのは、ぼくしかいないらしい。"
+        }
+      ]
+    },
+    "ch3_choice": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ この状況、どう動かす?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "誰かを矢面に立たせる",
+          "sub": "握った弱みで追い込む",
+          "requires": {
+            "any": [
+              {
+                "flag": "局長_しがらみ",
+                "op": "==",
+                "value": true
+              },
+              {
+                "flag": "大杉_出資の条件",
+                "op": "==",
+                "value": true
+              },
+              {
+                "flag": "大庭_逆鱗",
+                "op": "==",
+                "value": true
+              }
+            ]
+          },
+          "set": {
+            "ch3_choice": "scapegoat"
+          },
+          "next": "ch3_scapegoat"
+        },
+        {
+          "label": "自分が泥をかぶる",
+          "sub": "「ぼくが進めます」",
+          "set": {
+            "ch3_choice": "self_sacrifice"
+          },
+          "next": "ch3_self"
+        },
+        {
+          "label": "集めた弱みで、全員を動かす",
+          "sub": "要：切り札2つ以上",
+          "requires": {
+            "flag": "下剋上進行度",
+            "op": ">=",
+            "value": 2
+          },
+          "set": {
+            "ch3_choice": "leverage"
+          },
+          "next": "ch3_leverage"
+        },
+        {
+          "label": "正攻法で、学生のために説得する",
+          "sub": "届くかはフラグ次第",
+          "set": {
+            "ch3_choice": "persuade"
+          },
+          "next": "ch3_persuade"
+        },
+        {
+          "label": "お抱え業者の正体を、自分で調べる",
+          "sub": "……胸騒ぎがする",
+          "requires": {
+            "all": [
+              {
+                "flag": "局長_しがらみ",
+                "op": "==",
+                "value": true
+              },
+              {
+                "flag": "業者メモ",
+                "op": "==",
+                "value": true
+              }
+            ]
+          },
+          "set": {
+            "ch3_choice": "investigate"
+          },
+          "next": "ch3_cult_play"
+        }
+      ]
+    },
+    "ch3_scapegoat": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ 誰を矢面に立たせる?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "局長を切る",
+          "sub": "しがらみを公にする",
+          "requires": {
+            "flag": "局長_しがらみ",
+            "op": "==",
+            "value": true
+          },
+          "set": {
+            "切る相手": "局長"
+          },
+          "next": "ch3_scapegoat_play"
+        },
+        {
+          "label": "大杉を切る",
+          "sub": "金の私物化を暴く",
+          "requires": {
+            "flag": "大杉_出資の条件",
+            "op": "==",
+            "value": true
+          },
+          "set": {
+            "切る相手": "大杉"
+          },
+          "next": "ch3_scapegoat_play"
+        },
+        {
+          "label": "形だけ、誰かに責任者を押し付ける",
+          "sub": "深追いしない",
+          "set": {
+            "切る相手": "形だけ"
+          },
+          "next": "ch3_scapegoat_play"
+        }
+      ]
+    },
+    "ch3_scapegoat_play": {
+      "type": "narrative",
+      "next": "ending_judge",
+      "lines": [
+        {
+          "text": "ぼくは、握っていた“事情”を、静かに会議の机に置いた。"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "この件、本当に責任を取るべき人がいますよね。皆さん、心当たり、ありますよね?"
+        },
+        {
+          "text": "空気が、すっと冷えた。標的にされた一人が、みるみる青ざめていく。誰も、かばわない。"
+        },
+        {
+          "speaker": "大庭",
+          "text": "あ、あらぁ……そういうことなら、仕方ないわねぇ(目をそらす)"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "……決まりですね。"
+        },
+        {
+          "text": "矛先が一人に集まったことで、話は嘘のように動き出した。代償の大きさは、まだ誰も知らない。"
+        }
+      ]
+    },
+    "ch3_self": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ どう引き受ける?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "全部、一人で背負う",
+          "sub": "誰も巻き込まない",
+          "set": {
+            "self_mode": "solo"
+          },
+          "next": "ch3_self_play"
+        },
+        {
+          "label": "厚田さんと二人で背負う",
+          "sub": "相棒と分かち合う",
+          "requires": {
+            "flag": "厚田_信頼",
+            "op": ">=",
+            "value": 1
+          },
+          "set": {
+            "self_mode": "together"
+          },
+          "next": "ch3_self_play"
+        }
+      ]
+    },
+    "ch3_self_play": {
+      "type": "narrative",
+      "next": "ending_judge",
+      "lines": [
+        {
+          "speaker": "ぼく",
+          "text": "……わかりました。ぼくが、全部引き受けます。"
+        },
+        {
+          "text": "押し付け合っていた六人が、一斉に、あからさまにほっとした顔をした。"
+        },
+        {
+          "speaker": "大庭",
+          "text": "あら、いいの? じゃあお願いね(早い)"
+        },
+        {
+          "speaker": "大杉",
+          "text": "いやー助かるわ。きみ、見どころあるよ(他人事)"
+        },
+        {
+          "text": "火の粉は、これで全部こっちに降ってくる。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "……本気? 一人で、抱えるつもり?"
+        }
+      ]
+    },
+    "ch3_leverage": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ どこまでやる?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "全員を完全に掌握する",
+          "sub": "逆らえなくする",
+          "inc": {
+            "下剋上進行度": 1
+          },
+          "next": "ch3_leverage_play"
+        },
+        {
+          "label": "必要な分だけ動かす",
+          "sub": "最低限の圧力",
+          "next": "ch3_leverage_play"
+        },
+        {
+          "label": "金だけ取って、大杉に全部明け渡す",
+          "sub": "丸投げ。何が起きる…?",
+          "next": "ending_strawberry"
+        }
+      ]
+    },
+    "ch3_leverage_play": {
+      "type": "narrative",
+      "next": "ending_judge",
+      "lines": [
+        {
+          "text": "ぼくは、一人ずつ、順番に“事情”を耳打ちしていった。"
+        },
+        {
+          "speaker": "真城局長",
+          "text": "わ、わかった、建て替えに協力する! だから、それは内緒に——"
+        },
+        {
+          "speaker": "大杉",
+          "text": "……っ、お、おう。出資、するよ。命名権は、まあ、考えとく(震え声)"
+        },
+        {
+          "speaker": "茶城",
+          "text": "あなた……こわ。でも、嫌いじゃないわ"
+        },
+        {
+          "text": "一人、また一人と、外堀が埋まっていく。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "(小声で)……何者なの、あなた"
+        }
+      ]
+    },
+    "ch3_persuade": {
+      "type": "choice",
+      "lines": [
+        {
+          "text": "▼ 何を盾にして訴える?"
+        }
+      ],
+      "choices": [
+        {
+          "label": "学生の声を、正面から伝える",
+          "sub": "要：学生を守ってきた",
+          "requires": {
+            "flag": "学生_守る",
+            "op": ">=",
+            "value": 1
+          },
+          "inc": {
+            "説得力": 1
+          },
+          "next": "ch3_persuade_play"
+        },
+        {
+          "label": "老朽化のデータを突きつける",
+          "sub": "要：破裂箇所を調べた",
+          "requires": {
+            "flag": "校舎_老朽化の深刻さ",
+            "op": "==",
+            "value": true
+          },
+          "inc": {
+            "説得力": 1
+          },
+          "next": "ch3_persuade_play"
+        },
+        {
+          "label": "二年間の思いを、情に訴える",
+          "sub": "分の悪い賭け",
+          "next": "ch3_persuade_play"
+        }
+      ]
+    },
+    "ch3_persuade_play": {
+      "type": "narrative",
+      "next": "ending_judge",
+      "lines": [
+        {
+          "text": "ぼくは、机を叩くでも声を荒げるでもなく、ただ静かに話し始めた。"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "あの校舎で、学生は『卒業まであるのか』って、ぼくに聞いたんです。"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "直す直さない、金を出す出さない——その話に、あの子たちは一人も出てこなかった。"
+        },
+        {
+          "text": "会議室が、しんとなる。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "……(小さく、頷く)"
+        },
+        {
+          "text": "言うべきことは、言った。あとは、この人たちの心に、ほんの少しでも届いたかどうか——。"
+        }
+      ]
+    },
+    "ch3_cult_play": {
+      "type": "narrative",
+      "next": "ending_cult",
+      "lines": [
+        {
+          "text": "胸騒ぎが止まらなかった。ぼくは一人、「(株)〇〇工務店」の住所を訪ねた。掲示板の走り書き——『…光の…』が、頭から離れない。"
+        },
+        {
+          "text": "古い看板の裏に、もう一枚、真新しい看板が隠れていた。——『光の校舎会 第三研修道場』。"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "……えっ。"
+        },
+        {
+          "text": "扉が、内側から音もなく開く。白装束の人々が、にこやかにぼくを招き入れた。"
+        }
+      ]
+    },
+    "ending_judge": {
+      "type": "judge",
+      "default": "ending_D",
+      "rules": [
+        {
+          "when": {
+            "all": [
+              {
+                "flag": "ch3_choice",
+                "op": "==",
+                "value": "scapegoat"
+              },
+              {
+                "flag": "切る相手",
+                "op": "==",
+                "value": "局長"
+              }
+            ]
+          },
+          "goto": "ending_C_kyokucho"
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "flag": "ch3_choice",
+                "op": "==",
+                "value": "scapegoat"
+              },
+              {
+                "flag": "切る相手",
+                "op": "==",
+                "value": "大杉"
+              }
+            ]
+          },
+          "goto": "ending_C_oosugi"
+        },
+        {
+          "when": {
+            "flag": "ch3_choice",
+            "op": "==",
+            "value": "scapegoat"
+          },
+          "goto": "ending_C"
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "flag": "ch3_choice",
+                "op": "==",
+                "value": "self_sacrifice"
+              },
+              {
+                "flag": "self_mode",
+                "op": "==",
+                "value": "together"
+              }
+            ]
+          },
+          "goto": "ending_B_atsuta"
+        },
+        {
+          "when": {
+            "flag": "ch3_choice",
+            "op": "==",
+            "value": "self_sacrifice"
+          },
+          "goto": "ending_B"
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "flag": "ch3_choice",
+                "op": "==",
+                "value": "leverage"
+              },
+              {
+                "flag": "下剋上進行度",
+                "op": ">=",
+                "value": 3
+              }
+            ]
+          },
+          "goto": "ending_E"
+        },
+        {
+          "when": {
+            "flag": "ch3_choice",
+            "op": "==",
+            "value": "leverage"
+          },
+          "goto": "ending_A_lead"
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "flag": "ch3_choice",
+                "op": "==",
+                "value": "persuade"
+              },
+              {
+                "flag": "説得力",
+                "op": ">=",
+                "value": 1
+              },
+              {
+                "flag": "厚田_信頼",
+                "op": ">=",
+                "value": 2
+              },
+              {
+                "flag": "校舎_老朽化の深刻さ",
+                "op": "==",
+                "value": true
+              }
+            ]
+          },
+          "goto": "ending_A_clean"
+        }
+      ]
+    },
+    "ending_A_clean": {
+      "type": "ending",
+      "id": "A",
+      "title": "新校舎、爆誕(クリーン)",
+      "lines": [
+        {
+          "text": "損得ではなく、学生のために。ぼくの言葉に、初めて六人が黙った。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "……今の、ちょっと、よかった"
+        },
+        {
+          "text": "あれだけ反対していた大庭も、ふん、と鼻を鳴らして、しぶしぶ頷いた。建て替え、決定。"
+        },
+        {
+          "text": "半年後。真新しい校舎の、ピカピカの実習室。あの学生が、駆け寄ってくる。"
+        },
+        {
+          "speaker": "学生",
+          "text": "先生、すごいです! ここで、卒業できます!"
+        },
+        {
+          "text": "手柄も評価も、特につかなかった。それでよかった。主役は、学生の笑顔だ。"
+        }
+      ]
+    },
+    "ending_A_lead": {
+      "type": "ending",
+      "id": "A",
+      "title": "新校舎、爆誕(ぼく主導)",
+      "lines": [
+        {
+          "text": "弱みを握られた六人は、しぶしぶ、しかし確実に動いた。建て替え、決定。"
+        },
+        {
+          "text": "半年後、真新しい校舎が建った。テープカットの日。"
+        },
+        {
+          "speaker": "真城局長",
+          "text": "いやあ、私の英断でね"
+        },
+        {
+          "text": "何もしていない局長が、満面の笑みでハサミを入れている。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "……いいの? 全部、あなたがやったのに"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "いいんだ。建ったんだから"
+        }
+      ]
+    },
+    "ending_B": {
+      "type": "ending",
+      "id": "B",
+      "title": "なあなあ応急処置",
+      "lines": [
+        {
+          "speaker": "ぼく",
+          "text": "……ぼくが、何とかします"
+        },
+        {
+          "text": "押し付け合っていた全員が、安堵の息をついた。誰も、止めない。"
+        },
+        {
+          "text": "結局、配管だけの応急処置。新校舎の話は、いつの間にか立ち消えた。"
+        },
+        {
+          "text": "半年後。天井のシミから、また別の水が、ぽたり。"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "……またか"
+        },
+        {
+          "text": "平和。だけど、何も変わっていない。来年も、たぶん同じだ。"
+        }
+      ]
+    },
+    "ending_B_atsuta": {
+      "type": "ending",
+      "id": "B+",
+      "title": "二人で背負う",
+      "lines": [
+        {
+          "speaker": "ぼく",
+          "text": "ぼくが進めます。……正直、一人じゃ無理だけど"
+        },
+        {
+          "speaker": "厚田",
+          "text": "でしょうね。だから、私も付き合う。二人なら、なんとかなるでしょ"
+        },
+        {
+          "text": "新校舎までは、届かなかった。"
+        },
+        {
+          "text": "それでも二人で、実習室だけは使えるように直しきった。学生の居場所を、守りきった。"
+        },
+        {
+          "speaker": "学生",
+          "text": "……先生たち、いつも、ありがとうございます"
+        },
+        {
+          "text": "ボロいままの校舎に、小さな灯りがひとつ、残った。"
+        }
+      ]
+    },
+    "ending_C": {
+      "type": "ending",
+      "id": "C",
+      "title": "詰め腹",
+      "lines": [
+        {
+          "text": "形だけの責任者が立てられ、一人が静かに去っていった。"
+        },
+        {
+          "text": "矛先が定まったことで、話は嘘のように動き出す。建て替えは、進む。"
+        },
+        {
+          "text": "でも、誰かを切って手に入れた前進の後味は、ずっと、口の中に残っている。"
+        }
+      ]
+    },
+    "ending_C_kyokucho": {
+      "type": "ending",
+      "id": "C",
+      "title": "詰め腹(局長)",
+      "lines": [
+        {
+          "text": "ぼくは、お抱え業者との“借り”を、会議の場に置いた。局長の梯子は、静かに外された。"
+        },
+        {
+          "text": "数日後、「健康上の理由」で、真城局長の退任が発表される。"
+        },
+        {
+          "speaker": "真城局長",
+          "text": "いやあ、すごいね……最後まで、きみは"
+        },
+        {
+          "text": "去り際、局長はいつもの顔で笑った。それが、よけいにこたえた。"
+        },
+        {
+          "text": "建て替えは進んだ。誰も、ぼくを責めない。それが、いちばんつらかった。"
+        }
+      ]
+    },
+    "ending_C_oosugi": {
+      "type": "ending",
+      "id": "C",
+      "title": "詰め腹(大杉)",
+      "lines": [
+        {
+          "text": "出資をエサにした私物化を、ぼくは全員の前で読み上げた。"
+        },
+        {
+          "speaker": "大杉",
+          "text": "……っ、お、俺の、いちごのロゴが……"
+        },
+        {
+          "text": "理事会で立場を失い、大杉は黙って会議室を出ていった。"
+        },
+        {
+          "text": "金は別の形で工面され、建て替えは進む。"
+        },
+        {
+          "text": "一人の自尊心を踏み台にして手に入れた、新しい校舎だ。"
+        }
+      ]
+    },
+    "ending_D": {
+      "type": "ending",
+      "id": "D",
+      "title": "総崩れ",
+      "lines": [
+        {
+          "text": "訴えは、誰の心にも届かなかった。"
+        },
+        {
+          "text": "全員が責任から逃げ、期限は過ぎ、理事長の前で出された結論は——「先送り」。"
+        },
+        {
+          "text": "メディアには適当に取り繕った。ボロ校舎は、何ひとつ変わらず、そのまま残った。"
+        },
+        {
+          "speaker": "学生",
+          "text": "……"
+        },
+        {
+          "text": "あの学生が、何も言わずに、もう一度ぼくを見た。一番の被害者は、いつも、一番声の小さい者だ。"
+        }
+      ]
+    },
+    "ending_E": {
+      "type": "ending",
+      "id": "E",
+      "title": "下剋上(隠し)",
+      "lines": [
+        {
+          "text": "一人ずつ弱みを握られた六人は、もう誰も逆らえなかった。新校舎は、ぼくの引いた筋書き通りに建った。"
+        },
+        {
+          "text": "半年後の会議室。議長席に座っているのは——なぜか、ぼく。"
+        },
+        {
+          "text": "六人が、おそるおそる顔色をうかがってくる。"
+        },
+        {
+          "speaker": "厚田",
+          "text": "ねえ。いつの間にか、あなたが一番偉くなってない?"
+        },
+        {
+          "speaker": "ぼく",
+          "text": "巻き込まれてたら、こうなってた"
+        },
+        {
+          "text": "窓の外には、ぴかぴかの新校舎。中身は、何も変わっていないのかもしれない。"
+        }
+      ]
+    },
+    "ending_cult": {
+      "type": "ending",
+      "id": "??",
+      "title": "光の校舎会",
+      "lines": [
+        {
+          "speaker": "教団員",
+          "text": "ようこそ。あなたも、“老朽”から解脱するのです"
+        },
+        {
+          "text": "逃げ場はなかった。お茶を一杯。穏やかな音楽。気がつくと、三日が経っていた。"
+        },
+        {
+          "speaker": "教団員",
+          "text": "校舎は、建てるものではありません。心の中に、建てるものなのです……"
+        },
+        {
+          "text": "建設予定地には、なぜか巨大な研修道場が建っていた。お抱え業者の正体は、これだったのだ。"
+        },
+        {
+          "speaker": "ぼく(白装束)",
+          "text": "……水道管とは、心の乱れ。直すのではなく、受け入れる。すごいね。そんなことできるの?"
+        },
+        {
+          "text": "ぼくは、とても、とても穏やかな顔をしていた。"
+        }
+      ]
+    },
+    "ending_strawberry": {
+      "type": "ending",
+      "id": "??",
+      "title": "いちご帝国",
+      "lines": [
+        {
+          "text": "金だけ引き出すつもりが、大杉は条件を一つも譲らなかった。気づけば、すべての決定権は社長の手に。"
+        },
+        {
+          "speaker": "大杉",
+          "text": "いやあ、任せてくれてありがとう。最高のものを作るよ。“できる男”は、やると言ったらやる"
+        },
+        {
+          "text": "半年後。そこに建っていたのは、新校舎ではなかった。巨大ないちごのモニュメントを戴いた、観光農園テーマパーク『大杉ストロベリーランド』。"
+        },
+        {
+          "speaker": "大杉",
+          "text": "校舎? ああ、二階のいちご狩りコーナーの奥にあるよ。年中無休、入園料は別途な"
+        },
+        {
+          "text": "学生たちは今日も、いちごの甘い香りの中で、実習に励んでいる。……まあ、雨漏りは、直った。"
+        }
+      ]
+    }
+  }
+};
+
+/* ===================== エンジン ===================== */
+const $ = id => document.getElementById(id);
+const stage=$("stage"), elEye=$("eyebrow"), elSpk=$("speaker"), elText=$("text"),
+      elDrip=$("drip"), elMenu=$("menu"), elTitle=$("title"), elArt=$("art"), elChar=$("char");
+
+/* ---- シーン背景アート（自己完結SVG） ---- */
+const ART = {
+  cult: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ct_glow" cx="50%" cy="42%" r="45%"><stop offset="0" stop-color="#e3a94e" stop-opacity=".85"/><stop offset=".5" stop-color="#9a6a2a" stop-opacity=".3"/><stop offset="1" stop-color="#9a6a2a" stop-opacity="0"/></radialGradient><linearGradient id="ct_bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1418"/><stop offset="1" stop-color="#060a0c"/></linearGradient></defs><rect width="800" height="600" fill="url(#ct_bg)"/><ellipse cx="400" cy="250" rx="320" ry="280" fill="url(#ct_glow)"/><polygon points="358,150 442,150 400,116" fill="#f0d79a"/><path d="M280 250 q120 -110 240 0 q-120 110 -240 0 z" fill="none" stroke="#f0d79a" stroke-width="4"/><circle cx="400" cy="250" r="44" fill="#10202a" stroke="#f0d79a" stroke-width="4"/><circle cx="400" cy="250" r="16" fill="#e3a94e"/><g><rect x="150" y="430" width="10" height="52" fill="#3a5e62"/><circle cx="155" cy="424" r="9" fill="#e3a94e"/><rect x="640" y="430" width="10" height="52" fill="#3a5e62"/><circle cx="645" cy="424" r="9" fill="#e3a94e"/></g><g fill="#0a1316"><path d="M250 560 q40 -92 80 0 z"/><path d="M360 560 q40 -92 80 0 z"/><path d="M470 560 q40 -92 80 0 z"/><circle cx="290" cy="476" r="20"/><circle cx="400" cy="476" r="20"/><circle cx="510" cy="476" r="20"/></g></svg>`,
+  strawberry: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sb_sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9e2"/><stop offset="1" stop-color="#ffeef2"/></linearGradient><radialGradient id="sb_body" cx="50%" cy="40%" r="62%"><stop offset="0" stop-color="#ff5a6e"/><stop offset="1" stop-color="#d62f49"/></radialGradient></defs><rect width="800" height="600" fill="url(#sb_sky)"/><rect x="120" y="360" width="560" height="200" fill="#fff6f8" stroke="#e59bb0" stroke-width="3"/><g fill="#ffd2dc"><rect x="160" y="400" width="60" height="60"/><rect x="260" y="400" width="60" height="60"/><rect x="480" y="400" width="60" height="60"/><rect x="580" y="400" width="60" height="60"/></g><rect x="360" y="440" width="80" height="120" fill="#d62f49"/><ellipse cx="400" cy="250" rx="150" ry="170" fill="url(#sb_body)"/><g fill="#ffe3a0"><circle cx="360" cy="210" r="6"/><circle cx="420" cy="200" r="6"/><circle cx="400" cy="260" r="6"/><circle cx="350" cy="280" r="6"/><circle cx="445" cy="265" r="6"/><circle cx="400" cy="320" r="6"/></g><g fill="#5fae5a"><polygon points="400,80 360,140 440,140"/><polygon points="350,110 330,162 402,150"/><polygon points="450,110 470,162 398,150"/></g><rect x="300" y="512" width="200" height="40" rx="6" fill="#d62f49"/></svg>`,
+  flooded: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fl_bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16282c"/><stop offset="1" stop-color="#0c1517"/></linearGradient><radialGradient id="fl_tube" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#dff1ec" stop-opacity=".9"/><stop offset="1" stop-color="#dff1ec" stop-opacity="0"/></radialGradient><linearGradient id="fl_water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a565a"/><stop offset="1" stop-color="#16383b"/></linearGradient></defs><rect width="800" height="600" fill="url(#fl_bg)"/><rect x="0" y="120" width="800" height="240" fill="#193033" opacity=".6"/><rect x="40" y="150" width="150" height="150" fill="#0e2a33" stroke="#2f5a5f" stroke-width="3"/><line x1="115" y1="150" x2="115" y2="300" stroke="#2f5a5f" stroke-width="3"/><line x1="40" y1="225" x2="190" y2="225" stroke="#2f5a5f" stroke-width="3"/><ellipse cx="470" cy="95" rx="280" ry="90" fill="url(#fl_tube)"/><rect x="330" y="80" width="280" height="14" rx="7" fill="#eaf6f1"/><g fill="#0e1d1f"><rect x="250" y="330" width="90" height="55"/><rect x="240" y="385" width="110" height="10"/><rect x="420" y="330" width="90" height="55"/><rect x="410" y="385" width="110" height="10"/><rect x="590" y="330" width="90" height="55"/><rect x="580" y="385" width="110" height="10"/></g><rect x="690" y="120" width="20" height="160" fill="#3a5e62"/><g stroke="#bfe3dc" stroke-width="3" stroke-linecap="round" opacity=".85"><line x1="700" y1="200" x2="660" y2="180"/><line x1="700" y1="205" x2="650" y2="210"/><line x1="700" y1="210" x2="665" y2="240"/></g><g fill="#cdeae3"><circle cx="640" cy="178" r="4"/><circle cx="636" cy="220" r="3"/><circle cx="655" cy="250" r="3"/></g><rect x="0" y="430" width="800" height="170" fill="url(#fl_water)"/><g stroke="#5bb3ab" stroke-width="2" opacity=".35"><line x1="120" y1="470" x2="180" y2="470"/><line x1="350" y1="500" x2="430" y2="500"/><line x1="560" y1="540" x2="660" y2="540"/></g><g fill="none" stroke="#7fc9c1" stroke-width="2" opacity=".4"><ellipse cx="430" cy="470" rx="40" ry="8"/><ellipse cx="430" cy="470" rx="70" ry="14"/></g></svg>`,
+  meeting: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="mt_bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14252b"/><stop offset="1" stop-color="#0b1316"/></linearGradient><radialGradient id="mt_lamp" cx="50%" cy="0%" r="70%"><stop offset="0" stop-color="#f0c878" stop-opacity=".55"/><stop offset="1" stop-color="#f0c878" stop-opacity="0"/></radialGradient><linearGradient id="mt_sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#102a3a"/><stop offset="1" stop-color="#1a3b4a"/></linearGradient></defs><rect width="800" height="600" fill="url(#mt_bg)"/><rect x="220" y="60" width="360" height="180" fill="url(#mt_sky)" stroke="#2c5560" stroke-width="4"/><circle cx="300" cy="120" r="26" fill="#cfe3df" opacity=".5"/><g fill="#bfe0db" opacity=".7"><circle cx="430" cy="160" r="2"/><circle cx="470" cy="120" r="2"/><circle cx="520" cy="180" r="2"/><circle cx="400" cy="200" r="2"/></g><line x1="400" y1="0" x2="400" y2="70" stroke="#3a5e62" stroke-width="3"/><ellipse cx="400" cy="120" rx="220" ry="120" fill="url(#mt_lamp)"/><rect x="372" y="64" width="56" height="16" rx="4" fill="#e3a94e"/><polygon points="180,560 620,560 520,360 280,360" fill="#1d3a3e"/><polygon points="200,540 600,540 512,372 288,372" fill="#26494e"/><g fill="#0c1a1c"><circle cx="260" cy="380" r="26"/><circle cx="400" cy="372" r="26"/><circle cx="540" cy="380" r="26"/><circle cx="210" cy="470" r="30"/><circle cx="590" cy="470" r="30"/><circle cx="400" cy="560" r="34"/></g></svg>`,
+  classroom: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="cr_bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#172a2e"/><stop offset="1" stop-color="#0c1517"/></linearGradient><linearGradient id="cr_win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5e66"/><stop offset="1" stop-color="#22424a"/></linearGradient></defs><rect width="800" height="600" fill="url(#cr_bg)"/><rect x="500" y="80" width="260" height="280" fill="url(#cr_win)" stroke="#34585f" stroke-width="4"/><line x1="630" y1="80" x2="630" y2="360" stroke="#34585f" stroke-width="4"/><line x1="500" y1="220" x2="760" y2="220" stroke="#34585f" stroke-width="4"/><polygon points="500,360 760,360 700,560 360,560" fill="#2c4d52" opacity=".5"/><circle cx="150" cy="120" r="34" fill="#13252a" stroke="#395e63" stroke-width="3"/><line x1="150" y1="120" x2="150" y2="98" stroke="#8fa6a8" stroke-width="3"/><line x1="150" y1="120" x2="168" y2="128" stroke="#8fa6a8" stroke-width="3"/><rect x="300" y="420" width="120" height="14" fill="#0e1d1f"/><rect x="312" y="434" width="14" height="80" fill="#0e1d1f"/><rect x="394" y="434" width="14" height="80" fill="#0e1d1f"/><g fill="#0b1719"><circle cx="360" cy="380" r="30"/><path d="M325 420 q35 -36 70 0 z"/></g></svg>`,
+  newbuilding: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="nb_sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe3dc"/><stop offset="1" stop-color="#e7f3ea"/></linearGradient><radialGradient id="nb_sun" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f3c97a"/><stop offset="1" stop-color="#f3c97a" stop-opacity="0"/></radialGradient></defs><rect width="800" height="600" fill="url(#nb_sky)"/><circle cx="650" cy="140" r="120" fill="url(#nb_sun)"/><circle cx="650" cy="140" r="44" fill="#eebd63"/><rect x="120" y="220" width="420" height="320" fill="#f5fbf8" stroke="#9bbdb6" stroke-width="3"/><rect x="120" y="220" width="420" height="46" fill="#5bb3ab"/><g fill="#cfe5e0" stroke="#a9cbc4" stroke-width="2"><rect x="150" y="290" width="60" height="60"/><rect x="240" y="290" width="60" height="60"/><rect x="330" y="290" width="60" height="60"/><rect x="420" y="290" width="60" height="60"/><rect x="150" y="380" width="60" height="60"/><rect x="240" y="380" width="60" height="60"/><rect x="330" y="380" width="60" height="60"/><rect x="420" y="380" width="60" height="60"/></g><rect x="300" y="460" width="60" height="80" fill="#5bb3ab"/><rect x="0" y="540" width="800" height="60" fill="#cfe1d4"/><rect x="610" y="470" width="12" height="70" fill="#7a6a52"/><circle cx="616" cy="455" r="40" fill="#7fae7a"/></svg>`,
+  leak: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lk_bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#162428"/><stop offset="1" stop-color="#0c1517"/></linearGradient></defs><rect width="800" height="600" fill="url(#lk_bg)"/><polygon points="0,0 800,0 800,150 0,90" fill="#1c3236"/><polygon points="0,90 800,150 800,200 0,150" fill="#16292c"/><ellipse cx="380" cy="80" rx="120" ry="44" fill="#3b5d4f" opacity=".8"/><ellipse cx="380" cy="80" rx="80" ry="28" fill="#4a6e54" opacity=".7"/><ellipse cx="380" cy="78" rx="40" ry="14" fill="#6a5a3a" opacity=".5"/><line x1="380" y1="100" x2="380" y2="300" stroke="#7fc9c1" stroke-width="2" opacity=".5"/><circle cx="380" cy="320" r="7" fill="#bfe3dc"/><polygon points="340,470 420,470 408,560 352,560" fill="#26414a"/><ellipse cx="380" cy="470" rx="40" ry="10" fill="#1a2f36"/><ellipse cx="380" cy="470" rx="30" ry="7" fill="#2a565a"/></svg>`,
+  departure: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dp_bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15252a"/><stop offset="1" stop-color="#0b1315"/></linearGradient><radialGradient id="dp_door" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#f0d79a"/><stop offset=".6" stop-color="#e3a94e" stop-opacity=".5"/><stop offset="1" stop-color="#e3a94e" stop-opacity="0"/></radialGradient></defs><rect width="800" height="600" fill="url(#dp_bg)"/><polygon points="0,0 800,0 470,250 330,250" fill="#112023" opacity=".5"/><polygon points="0,600 800,600 470,330 330,330" fill="#173034"/><polygon points="0,0 0,600 330,330 330,250" fill="#13262a"/><polygon points="800,0 800,600 470,330 470,250" fill="#13262a"/><ellipse cx="400" cy="290" rx="160" ry="160" fill="url(#dp_door)"/><rect x="362" y="232" width="76" height="120" rx="3" fill="#f3e3b8"/><g fill="#0f2024" stroke="#2a474c" stroke-width="2"><rect x="60" y="300" width="70" height="150"/><rect x="670" y="300" width="70" height="150"/></g><g fill="#0a1416"><ellipse cx="400" cy="300" rx="20" ry="22"/><path d="M380 320 q20 -16 40 0 l-6 70 -28 0 z"/></g></svg>`,
+  abandoned: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ab_bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101c1f"/><stop offset="1" stop-color="#080e10"/></linearGradient><linearGradient id="ab_water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16292c"/><stop offset="1" stop-color="#0c181a"/></linearGradient></defs><rect width="800" height="600" fill="url(#ab_bg)"/><rect x="300" y="70" width="200" height="10" rx="5" fill="#5e7c78"/><ellipse cx="400" cy="80" rx="180" ry="50" fill="#3a4f4c" opacity=".25"/><rect x="150" y="80" width="16" height="120" fill="#2e4a4e"/><path d="M158 200 q-10 30 -30 40" stroke="#2e4a4e" stroke-width="16" fill="none" stroke-linecap="round"/><g stroke="#22403f" stroke-width="6" fill="none"><rect x="560" y="380" width="70" height="60" transform="rotate(28 595 410)"/></g><rect x="0" y="430" width="800" height="170" fill="url(#ab_water)"/><g stroke="#3a6a64" stroke-width="2" opacity=".25"><line x1="120" y1="480" x2="220" y2="480"/><line x1="500" y1="520" x2="640" y2="520"/></g></svg>`,
+  boardroom: `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="br_bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14242a"/><stop offset="1" stop-color="#0a1214"/></linearGradient><linearGradient id="br_spot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3c87e" stop-opacity=".55"/><stop offset="1" stop-color="#e3c87e" stop-opacity="0"/></linearGradient></defs><rect width="800" height="600" fill="url(#br_bg)"/><polygon points="400,0 300,560 500,560" fill="url(#br_spot)"/><polygon points="120,580 680,580 540,330 260,330" fill="#1d383d"/><polygon points="150,560 650,560 528,344 272,344" fill="#274b50"/><g fill="#0d1c1f"><rect x="220" y="350" width="34" height="40"/><rect x="546" y="350" width="34" height="40"/><rect x="180" y="420" width="40" height="48"/><rect x="580" y="420" width="40" height="48"/></g><rect x="360" y="250" width="80" height="170" rx="8" fill="#11272b" stroke="#5bb3ab" stroke-width="2"/><rect x="372" y="150" width="56" height="120" rx="10" fill="#163034" stroke="#e3a94e" stroke-width="2"/><circle cx="400" cy="220" r="26" fill="#0a1517"/><path d="M372 250 q28 -26 56 0 l0 60 -56 0 z" fill="#0a1517"/></svg>`
+};
+const SCENE_ART = {
+  "prologue_1": "flooded",
+  "prologue_choice": "flooded",
+  "prologue_a": "flooded",
+  "prologue_b": "flooded",
+  "prologue_c": "flooded",
+  "prologue_2": "flooded",
+  "prologue_water": "flooded",
+  "prologue_3": "flooded",
+  "ch1_intro": "flooded",
+  "ch1_clash": "flooded",
+  "ch1_clash_choice": "flooded",
+  "ch1_explore": "flooded",
+  "ch1_choice": "flooded",
+  "ch1_after": "flooded",
+  "ch2_intro": "meeting",
+  "ch2_minutes": "meeting",
+  "ch2_meeting": "meeting",
+  "ch2_oosugi": "meeting",
+  "ch2_atsuta": "meeting",
+  "ch2_atsuta_choice": "meeting",
+  "ch2_explore": "meeting",
+  "ch3_intro": "classroom",
+  "ch3_blame": "classroom",
+  "ch3_setup": "classroom",
+  "ch3_choice": "classroom",
+  "ch3_scapegoat": "classroom",
+  "ch3_scapegoat_play": "classroom",
+  "ch3_self": "classroom",
+  "ch3_self_play": "classroom",
+  "ch3_leverage": "classroom",
+  "ch3_leverage_play": "classroom",
+  "ch3_persuade": "classroom",
+  "ch3_persuade_play": "classroom",
+  "ch3_cult_play": "cult",
+  "ending_cult": "cult",
+  "ending_A_clean": "newbuilding",
+  "ending_A_lead": "newbuilding",
+  "ending_B": "leak",
+  "ending_B_atsuta": "leak",
+  "ending_C": "departure",
+  "ending_C_kyokucho": "departure",
+  "ending_C_oosugi": "departure",
+  "ending_D": "abandoned",
+  "ending_E": "boardroom",
+  "ending_strawberry": "strawberry"
+};
+const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let curArt=null;
+function setArt(key){
+  if(!key || key===curArt) return;
+  curArt=key;
+  if(prefersReduced){ elArt.innerHTML = ART[key]||""; return; }
+  elArt.style.opacity=0;
+  setTimeout(()=>{ elArt.innerHTML = ART[key]||""; elArt.style.opacity=1; }, 200);
+}
+
+let state, curScene, lineQueue, lineIdx, typing, typeTimer, fullLine, mode;
+
+const CHAR = {
+  boku: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><path d="M24 380 q6 -122 126 -122 q120 0 126 122 z" fill="#27494e"/><path d="M150 262 q70 8 84 118 l-34 0 q-8 -82 -50 -100 z" fill="#173034" opacity=".45"/><path d="M120 282 l30 60 30 -60" fill="none" stroke="#5bb3ab" stroke-width="6"/><rect x="133" y="338" width="34" height="26" rx="3" fill="#cfe5e0" stroke="#9bbdb6" stroke-width="2"/><line x1="139" y1="346" x2="161" y2="346" stroke="#7fa39c" stroke-width="2"/><line x1="139" y1="353" x2="155" y2="353" stroke="#7fa39c" stroke-width="2"/><polygon points="122,268 150,288 150,318 122,308" fill="#e8edec"/><polygon points="178,268 150,288 150,318 178,308" fill="#e8edec"/><rect x="129" y="236" width="42" height="48" fill="#eccaa8"/><path d="M129 236 q21 22 42 0 l0 14 q-21 16 -42 0 z" fill="#dbb088" opacity=".5"/><ellipse cx="92" cy="190" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="90" cy="190" rx="4" ry="7" fill="#dbb088" opacity=".6"/><ellipse cx="208" cy="190" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="210" cy="190" rx="4" ry="7" fill="#dbb088" opacity=".6"/><ellipse cx="150" cy="186" rx="60" ry="68" fill="#eccaa8"/><path d="M208 156 q14 30 0 64 q-10 26 -34 36 q34 -34 26 -100 z" fill="#dbb088" opacity=".55"/><path d="M88 188 q-2 -86 62 -86 q64 0 62 86 q-6 -22 -22 -32 q-18 18 -42 16 q-30 -2 -38 -8 q-14 8 -22 24 z" fill="#2b2723"/><path d="M104 116 q34 -16 64 -4" fill="none" stroke="#46403a" stroke-width="4" opacity=".5"/><ellipse cx="128" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="128" cy="188" r="7" fill="#5a3f2e"/><circle cx="128" cy="188" r="3.2" fill="#241c16"/><circle cx="126" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M116 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="172" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="172" cy="188" r="7" fill="#5a3f2e"/><circle cx="172" cy="188" r="3.2" fill="#241c16"/><circle cx="170" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M160 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><g stroke="#33302c" stroke-width="3" stroke-linecap="round"><line x1="116" y1="170" x2="138" y2="173"/><line x1="162" y1="173" x2="184" y2="170"/></g><path d="M122 200 q-3 4 0 7" stroke="#caa078" stroke-width="2" fill="none" opacity=".5"/><path d="M147 199 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><line x1="136" y1="226" x2="164" y2="226" stroke="#9a6a5a" stroke-width="4" stroke-linecap="round"/></svg>`,
+  atsuta: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><path d="M24 380 q6 -122 126 -122 q120 0 126 122 z" fill="#2f6f68"/><path d="M150 262 q70 8 84 118 l-34 0 q-8 -82 -50 -100 z" fill="#1f4a45" opacity=".45"/><path d="M70 380 q0 -70 80 -78 q80 8 80 78 z" fill="#264f4a"/><ellipse cx="150" cy="196" rx="82" ry="92" fill="#3a322c"/><ellipse cx="150" cy="194" rx="86" ry="86" fill="#46382e" opacity=".4"/><rect x="129" y="236" width="42" height="48" fill="#eccaa8"/><path d="M129 236 q21 22 42 0 l0 14 q-21 16 -42 0 z" fill="#dbb088" opacity=".5"/><ellipse cx="150" cy="186" rx="60" ry="68" fill="#eccaa8"/><path d="M208 156 q14 30 0 64 q-10 26 -34 36 q34 -34 26 -100 z" fill="#dbb088" opacity=".55"/><path d="M88 192 q2 -78 62 -78 q60 0 62 80 q-22 -34 -62 -34 q-40 0 -62 32 z" fill="#3a322c"/><path d="M96 130 q44 -22 92 4" fill="none" stroke="#5a4a3a" stroke-width="4" opacity=".5"/><ellipse cx="128" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="128" cy="188" r="7" fill="#5a3f2e"/><circle cx="128" cy="188" r="3.2" fill="#241c16"/><circle cx="126" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M116 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="172" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="172" cy="188" r="7" fill="#5a3f2e"/><circle cx="172" cy="188" r="3.2" fill="#241c16"/><circle cx="170" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M160 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><g fill="none" stroke="#3a3631" stroke-width="3"><rect x="108" y="178" width="34" height="24" rx="8"/><rect x="158" y="178" width="34" height="24" rx="8"/><line x1="142" y1="190" x2="158" y2="190"/></g><g stroke="#5a4a3a" stroke-width="3" stroke-linecap="round"><line x1="118" y1="172" x2="138" y2="174"/><line x1="162" y1="174" x2="182" y2="172"/></g><path d="M147 199 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><g fill="#e79a82" opacity=".35"><ellipse cx="118" cy="212" rx="11" ry="6"/><ellipse cx="182" cy="212" rx="11" ry="6"/></g><path d="M137 224 q13 8 26 0" fill="none" stroke="#a76a5a" stroke-width="4" stroke-linecap="round"/><g fill="#e3a94e"><circle cx="92" cy="214" r="4"/><circle cx="208" cy="214" r="4"/></g><rect x="196" y="316" width="58" height="70" rx="4" fill="#caa15a" transform="rotate(8 225 350)"/><rect x="206" y="320" width="40" height="56" rx="2" fill="#f3efe2" transform="rotate(8 225 350)"/></svg>`,
+  kyokucho: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><path d="M24 380 q6 -122 126 -122 q120 0 126 122 z" fill="#414e50"/><path d="M150 262 q70 8 84 118 l-34 0 q-8 -82 -50 -100 z" fill="#2a3537" opacity=".45"/><polygon points="120,276 150,308 180,276 184,330 116,330" fill="#e8edec"/><path d="M150 308 l-12 -28 24 0 z" fill="#3a6e62"/><rect x="143" y="306" width="14" height="46" rx="3" fill="#3a6e62"/><path d="M143 352 l7 14 7 -14 z" fill="#2f5a50"/><rect x="129" y="236" width="42" height="48" fill="#eccaa8"/><path d="M129 236 q21 22 42 0 l0 14 q-21 16 -42 0 z" fill="#dbb088" opacity=".5"/><ellipse cx="92" cy="192" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="90" cy="192" rx="4" ry="7" fill="#dbb088" opacity=".6"/><ellipse cx="208" cy="192" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="210" cy="192" rx="4" ry="7" fill="#dbb088" opacity=".6"/><ellipse cx="150" cy="184" rx="64" ry="70" fill="#eccaa8"/><path d="M212 154 q14 30 0 64 q-10 26 -34 36 q34 -34 26 -100 z" fill="#dbb088" opacity=".55"/><path d="M86 208 q0 56 22 68 q-30 -22 -28 -76 q2 -2 6 8 z" fill="#8f8d88"/><path d="M214 208 q0 56 -22 68 q30 -22 28 -76 q-2 -2 -6 8 z" fill="#8f8d88"/><path d="M96 160 q54 -34 108 0 q-54 -16 -108 0 z" fill="#9a988f"/><path d="M100 158 q50 -26 100 0" fill="none" stroke="#b4b2a8" stroke-width="3" opacity=".5"/><ellipse cx="127" cy="190" rx="11" ry="9" fill="#f6f4ef"/><circle cx="127" cy="190" r="6" fill="#5a3f2e"/><circle cx="127" cy="190" r="3.2" fill="#241c16"/><circle cx="125" cy="188" r="1.7" fill="#ffffff" opacity=".95"/><path d="M115 184 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="173" cy="190" rx="11" ry="9" fill="#f6f4ef"/><circle cx="173" cy="190" r="6" fill="#5a3f2e"/><circle cx="173" cy="190" r="3.2" fill="#241c16"/><circle cx="171" cy="188" r="1.7" fill="#ffffff" opacity=".95"/><path d="M161 184 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><g fill="none" stroke="#4a4640" stroke-width="3"><circle cx="127" cy="190" r="16"/><circle cx="173" cy="190" r="16"/><line x1="143" y1="190" x2="157" y2="190"/><line x1="111" y1="188" x2="100" y2="184"/><line x1="189" y1="188" x2="200" y2="184"/></g><g stroke="#9a988f" stroke-width="3" stroke-linecap="round"><line x1="113" y1="170" x2="139" y2="172"/><line x1="161" y1="172" x2="187" y2="170"/></g><path d="M147 204 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><path d="M130 222 q20 9 40 0" fill="none" stroke="#9a6a5a" stroke-width="4" stroke-linecap="round"/><path d="M150 240 q8 14 16 6" fill="none" stroke="#dbb088" stroke-width="3" opacity=".5"/><path d="M206 150 q8 16 0 30 q-8 -14 0 -30 z" fill="#9fd4e0" opacity=".8"/></svg>`,
+  komatsu: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><path d="M24 380 q6 -122 126 -122 q120 0 126 122 z" fill="#314a52"/><path d="M150 262 q70 8 84 118 l-34 0 q-8 -82 -50 -100 z" fill="#1f343a" opacity=".45"/><polygon points="124,270 150,294 176,270 180,330 120,330" fill="#dfe7ea"/><ellipse cx="150" cy="198" rx="80" ry="84" fill="#2e2620"/><rect x="129" y="236" width="42" height="48" fill="#eccaa8"/><path d="M129 236 q21 22 42 0 l0 14 q-21 16 -42 0 z" fill="#dbb088" opacity=".5"/><ellipse cx="150" cy="186" rx="60" ry="68" fill="#eccaa8"/><path d="M208 156 q14 30 0 64 q-10 26 -34 36 q34 -34 26 -100 z" fill="#dbb088" opacity=".55"/><path d="M88 192 q8 -78 62 -78 q54 0 62 72 q-30 -34 -66 -28 q-34 6 -54 32 z" fill="#2e2620"/><path d="M150 116 q40 4 56 60" fill="none" stroke="#473a30" stroke-width="4" opacity=".5"/><ellipse cx="130" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="132" cy="188" r="7" fill="#5a3f2e"/><circle cx="132" cy="188" r="3.2" fill="#241c16"/><circle cx="130" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M118 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="174" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="176" cy="188" r="7" fill="#5a3f2e"/><circle cx="176" cy="188" r="3.2" fill="#241c16"/><circle cx="174" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M162 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><g stroke="#33302c" stroke-width="3" stroke-linecap="round"><line x1="119" y1="172" x2="139" y2="170"/><line x1="163" y1="170" x2="183" y2="172"/></g><path d="M147 199 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><line x1="137" y1="225" x2="161" y2="225" stroke="#a05a5a" stroke-width="4" stroke-linecap="round"/><g><rect x="205" y="240" width="40" height="74" rx="6" fill="#10181b" stroke="#324044" stroke-width="2"/><rect x="211" y="250" width="28" height="50" rx="2" fill="#2f6f62"/><path d="M225 268 q6 -8 11 0 q5 -8 11 0 q0 8 -11 14 q-11 -6 -11 -14 z" fill="#e76a86"/></g></svg>`,
+  oosugi: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><path d="M24 380 q6 -122 126 -122 q120 0 126 122 z" fill="#3a6e62"/><path d="M150 262 q70 8 84 118 l-34 0 q-8 -82 -50 -100 z" fill="#244a44" opacity=".45"/><polygon points="116,270 150,300 150,344 112,338" fill="#e9eeed"/><polygon points="184,270 150,300 150,344 188,338" fill="#e9eeed"/><path d="M126 296 q24 26 48 0 q-4 22 -24 26 q-20 -4 -24 -26 z" fill="#d8a23a"/><g stroke="#e3b85a" stroke-width="4" fill="none"><path d="M126 296 q24 30 48 0"/></g><rect x="129" y="236" width="42" height="48" fill="#eccaa8"/><path d="M129 236 q21 22 42 0 l0 14 q-21 16 -42 0 z" fill="#dbb088" opacity=".5"/><ellipse cx="92" cy="190" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="90" cy="190" rx="4" ry="7" fill="#dbb088" opacity=".6"/><ellipse cx="208" cy="190" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="210" cy="190" rx="4" ry="7" fill="#dbb088" opacity=".6"/><ellipse cx="150" cy="186" rx="60" ry="68" fill="#eccaa8"/><path d="M208 156 q14 30 0 64 q-10 26 -34 36 q34 -34 26 -100 z" fill="#dbb088" opacity=".55"/><path d="M84 184 q4 -82 66 -82 q62 0 66 82 q-12 -52 -66 -52 q-40 0 -56 28 q-8 12 -10 24 z" fill="#221d19"/><path d="M104 116 q46 -20 80 6" fill="none" stroke="#bcae9a" stroke-width="6" opacity=".6"/><path d="M118 122 q30 -12 56 2" fill="none" stroke="#e7ddca" stroke-width="2.5" opacity=".7"/><ellipse cx="128" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="128" cy="188" r="6" fill="#5a3f2e"/><circle cx="128" cy="188" r="3.2" fill="#241c16"/><circle cx="126" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M116 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="172" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="172" cy="188" r="6" fill="#5a3f2e"/><circle cx="172" cy="188" r="3.2" fill="#241c16"/><circle cx="170" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M160 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><g stroke="#33302c" stroke-width="3" stroke-linecap="round"><line x1="116" y1="170" x2="138" y2="176"/><line x1="162" y1="171" x2="184" y2="166"/></g><path d="M147 199 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><path d="M130 222 q24 18 42 -4" fill="none" stroke="#9a5a4a" stroke-width="4" stroke-linecap="round"/><path d="M168 220 q4 6 10 5" fill="none" stroke="#9a5a4a" stroke-width="3" stroke-linecap="round"/><g><circle cx="98" cy="332" r="13" fill="#e23b53"/><circle cx="98" cy="332" r="13" fill="none" stroke="#b82740" stroke-width="2"/><g fill="#ffd9a0"><circle cx="93" cy="328" r="1.6"/><circle cx="102" cy="330" r="1.6"/><circle cx="98" cy="336" r="1.6"/></g><polygon points="92,320 106,320 99,309" fill="#5fae5a"/></g><g fill="#ffe6a0"><path d="M214 150 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 z"/></g></svg>`,
+  chashiro: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><path d="M24 380 q6 -122 126 -122 q120 0 126 122 z" fill="#2a3a44"/><path d="M150 262 q70 8 84 118 l-34 0 q-8 -82 -50 -100 z" fill="#1a2730" opacity=".45"/><polygon points="120,272 150,300 180,272 186,332 114,332" fill="#3a4d57"/><path d="M150 300 l0 36" stroke="#1a2730" stroke-width="3"/><ellipse cx="150" cy="206" rx="84" ry="100" fill="#231f1f"/><path d="M66 240 q8 -120 84 -126 q40 4 58 30 q-40 -18 -74 6 q-44 30 -52 96 z" fill="#2c2625"/><rect x="129" y="236" width="42" height="48" fill="#eccaa8"/><path d="M129 236 q21 22 42 0 l0 14 q-21 16 -42 0 z" fill="#dbb088" opacity=".5"/><ellipse cx="150" cy="186" rx="60" ry="68" fill="#eccaa8"/><path d="M208 156 q14 30 0 64 q-10 26 -34 36 q34 -34 26 -100 z" fill="#dbb088" opacity=".55"/><path d="M88 192 q0 -80 62 -80 q62 0 64 90 q-16 -48 -52 -48 q-46 0 -74 38 z" fill="#231f1f"/><path d="M150 116 q44 8 58 70" fill="none" stroke="#3e3434" stroke-width="4" opacity=".6"/><ellipse cx="129" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="129" cy="188" r="7" fill="#5a3f2e"/><circle cx="129" cy="188" r="3.2" fill="#241c16"/><circle cx="127" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M117 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="173" cy="188" rx="11" ry="9" fill="#f6f4ef"/><circle cx="173" cy="188" r="7" fill="#5a3f2e"/><circle cx="173" cy="188" r="3.2" fill="#241c16"/><circle cx="171" cy="186" r="1.7" fill="#ffffff" opacity=".95"/><path d="M161 182 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><g stroke="#2a221c" stroke-width="3" stroke-linecap="round"><line x1="118" y1="172" x2="139" y2="171"/><line x1="161" y1="171" x2="182" y2="172"/></g><g stroke="#2a221c" stroke-width="2"><line x1="116" y1="182" x2="121" y2="184"/><line x1="184" y1="182" x2="179" y2="184"/></g><path d="M147 199 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><path d="M137 224 q13 7 26 0" fill="none" stroke="#c2566a" stroke-width="5" stroke-linecap="round"/><g><path d="M90 214 q0 14 6 22" stroke="#e3a94e" stroke-width="3" fill="none"/><circle cx="96" cy="240" r="6" fill="#e3a94e"/></g></svg>`,
+  ooba: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><path d="M24 380 q6 -122 126 -122 q120 0 126 122 z" fill="#4a4448"/><path d="M150 262 q70 8 84 118 l-34 0 q-8 -82 -50 -100 z" fill="#322e31" opacity=".45"/><path d="M84 350 q66 -34 132 0 l0 30 -132 0 z" fill="#5a545a"/><g fill="#5a545a"><path d="M84 350 q12 -16 24 0 q12 -16 24 0 q12 -16 24 0 q12 -16 24 0 q12 -16 24 0 q12 -16 24 0"/></g><g fill="#f0ece2"><circle cx="120" cy="356" r="5"/><circle cx="138" cy="362" r="5"/><circle cx="150" cy="364" r="5"/><circle cx="162" cy="362" r="5"/><circle cx="180" cy="356" r="5"/></g><ellipse cx="150" cy="186" rx="86" ry="78" fill="#9a958f"/><g fill="#a7a29b"><circle cx="80" cy="166" r="22"/><circle cx="104" cy="132" r="22"/><circle cx="150" cy="120" r="24"/><circle cx="196" cy="132" r="22"/><circle cx="220" cy="166" r="22"/><circle cx="84" cy="206" r="18"/><circle cx="216" cy="206" r="18"/></g><g fill="#bdb8b0" opacity=".6"><circle cx="104" cy="128" r="9"/><circle cx="150" cy="114" r="9"/><circle cx="196" cy="128" r="9"/></g><rect x="129" y="236" width="42" height="48" fill="#eccaa8"/><path d="M129 236 q21 22 42 0 l0 14 q-21 16 -42 0 z" fill="#dbb088" opacity=".5"/><ellipse cx="150" cy="188" rx="56" ry="64" fill="#eccaa8"/><path d="M204 158 q14 30 0 64 q-10 26 -34 36 q34 -34 26 -100 z" fill="#dbb088" opacity=".55"/><ellipse cx="131" cy="192" rx="11" ry="9" fill="#f6f4ef"/><circle cx="131" cy="192" r="6" fill="#5a3f2e"/><circle cx="131" cy="192" r="3.2" fill="#241c16"/><circle cx="129" cy="190" r="1.7" fill="#ffffff" opacity=".95"/><path d="M119 186 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="169" cy="192" rx="11" ry="9" fill="#f6f4ef"/><circle cx="169" cy="192" r="6" fill="#5a3f2e"/><circle cx="169" cy="192" r="3.2" fill="#241c16"/><circle cx="167" cy="190" r="1.7" fill="#ffffff" opacity=".95"/><path d="M157 186 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><g stroke="#5a534d" stroke-width="4" stroke-linecap="round"><line x1="116" y1="176" x2="140" y2="184"/><line x1="160" y1="184" x2="184" y2="176"/></g><path d="M147 202 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><line x1="138" y1="200" x2="138" y2="205" stroke="#dbb088" stroke-width="2"/><path d="M134 230 q16 -11 34 0" fill="none" stroke="#9a5a5a" stroke-width="4" stroke-linecap="round"/><path d="M122 218 q4 4 0 8" stroke="#dbb088" stroke-width="2" fill="none" opacity=".5"/><path d="M178 218 q-4 4 0 8" stroke="#dbb088" stroke-width="2" fill="none" opacity=".5"/><circle cx="150" cy="318" r="9" fill="#e3a94e"/><circle cx="150" cy="318" r="9" fill="none" stroke="#c08a36" stroke-width="2"/></svg>`,
+  student: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><path d="M24 380 q6 -122 126 -122 q120 0 126 122 z" fill="#35555a"/><path d="M150 262 q70 8 84 118 l-34 0 q-8 -82 -50 -100 z" fill="#22383c" opacity=".45"/><path d="M56 300 q-4 -72 94 -72 q98 0 94 72 q-42 -34 -94 -34 q-52 0 -94 34 z" fill="#2a474b"/><g stroke="#cfe0df" stroke-width="5" stroke-linecap="round"><line x1="132" y1="300" x2="128" y2="356"/><line x1="168" y1="300" x2="172" y2="356"/></g><circle cx="128" cy="358" r="5" fill="#cfe0df"/><circle cx="172" cy="358" r="5" fill="#cfe0df"/><rect x="118" y="300" width="64" height="20" rx="10" fill="#3a6064"/><rect x="129" y="236" width="42" height="48" fill="#eccaa8"/><path d="M129 236 q21 22 42 0 l0 14 q-21 16 -42 0 z" fill="#dbb088" opacity=".5"/><ellipse cx="150" cy="200" rx="58" ry="64" fill="#eccaa8"/><path d="M206 170 q14 30 0 64 q-10 26 -34 36 q34 -34 26 -100 z" fill="#dbb088" opacity=".55"/><path d="M94 206 q4 -74 56 -74 q52 0 56 74 q-22 -34 -56 -34 q-34 0 -56 34 z" fill="#332c26"/><path d="M104 152 q46 -20 90 2" fill="none" stroke="#4e433a" stroke-width="4" opacity=".5"/><ellipse cx="130" cy="204" rx="11" ry="9" fill="#f6f4ef"/><circle cx="130" cy="204" r="7" fill="#5a3f2e"/><circle cx="130" cy="204" r="3.2" fill="#241c16"/><circle cx="128" cy="202" r="1.7" fill="#ffffff" opacity=".95"/><path d="M118 198 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="170" cy="204" rx="11" ry="9" fill="#f6f4ef"/><circle cx="170" cy="204" r="7" fill="#5a3f2e"/><circle cx="170" cy="204" r="3.2" fill="#241c16"/><circle cx="168" cy="202" r="1.7" fill="#ffffff" opacity=".95"/><path d="M158 198 q12 -6 24 0" fill="none" stroke="#2a221c" stroke-width="2.4" stroke-linecap="round"/><g stroke="#33302c" stroke-width="3" stroke-linecap="round"><line x1="120" y1="186" x2="138" y2="182"/><line x1="162" y1="182" x2="180" y2="186"/></g><path d="M147 210 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><g fill="#e79a82" opacity=".35"><ellipse cx="118" cy="224" rx="11" ry="6"/><ellipse cx="182" cy="224" rx="11" ry="6"/></g><path d="M140 240 q10 -6 20 0" fill="none" stroke="#a76a5a" stroke-width="4" stroke-linecap="round"/></svg>`,
+  cultist: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ch_cult_g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e3a94e" stop-opacity="0"/></radialGradient></defs><path d="M16 380 q4 -132 134 -132 q130 0 134 132 z" fill="#e9eeea"/><path d="M150 250 l-26 130 52 0 z" fill="#d4dcd6"/><path d="M86 360 q64 -16 128 0" fill="none" stroke="#cdb98a" stroke-width="7"/><path d="M150 90 q-98 0 -98 158 l0 26 q44 -42 98 -42 q54 0 98 42 l0 -26 q0 -158 -98 -158 z" fill="#eef3ee"/><path d="M150 90 q-98 0 -98 158 l0 12 q40 -30 98 -30 q58 0 98 30 l0 -12 q0 -158 -98 -158 z" fill="#dce3dd" opacity=".7"/><ellipse cx="150" cy="196" rx="54" ry="62" fill="#cdb494"/><path d="M150 134 q-54 0 -54 62 q22 -26 54 -26 q32 0 54 26 q0 -62 -54 -62 z" fill="#b89c78" opacity=".5"/><ellipse cx="92" cy="196" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="90" cy="196" rx="4" ry="7" fill="#dbb088" opacity=".6"/><ellipse cx="208" cy="196" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="210" cy="196" rx="4" ry="7" fill="#dbb088" opacity=".6"/><path d="M116 196 q12 9 24 0" fill="none" stroke="#3a322c" stroke-width="3" stroke-linecap="round"/><path d="M160 196 q12 9 24 0" fill="none" stroke="#3a322c" stroke-width="3" stroke-linecap="round"/><path d="M120 184 q8 -3 16 0" stroke="#3a322c" stroke-width="2.5" fill="none"/><path d="M164 184 q8 -3 16 0" stroke="#3a322c" stroke-width="2.5" fill="none"/><path d="M147 200 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><path d="M132 224 q18 13 36 0" fill="none" stroke="#7a4a44" stroke-width="4" stroke-linecap="round"/><circle cx="150" cy="334" r="30" fill="url(#ch_cult_g)"/><circle cx="150" cy="334" r="20" fill="none" stroke="#e3a94e" stroke-width="4"/><polygon points="138,340 162,340 150,322" fill="#e3a94e"/><circle cx="150" cy="334" r="6" fill="#fff3d8"/></svg>`,
+  boku_robe: `<svg viewBox="0 0 300 380" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="ch_boku_g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e3a94e" stop-opacity="0"/></radialGradient></defs><path d="M22 380 q4 -126 128 -126 q124 0 128 126 z" fill="#e9eeea"/><path d="M150 254 l-22 126 44 0 z" fill="#d4dcd6"/><rect x="129" y="236" width="42" height="48" fill="#eccaa8"/><path d="M129 236 q21 22 42 0 l0 14 q-21 16 -42 0 z" fill="#dbb088" opacity=".5"/><ellipse cx="92" cy="190" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="90" cy="190" rx="4" ry="7" fill="#dbb088" opacity=".6"/><ellipse cx="208" cy="190" rx="9" ry="14" fill="#eccaa8"/><ellipse cx="210" cy="190" rx="4" ry="7" fill="#dbb088" opacity=".6"/><ellipse cx="150" cy="186" rx="60" ry="68" fill="#eccaa8"/><path d="M208 156 q14 30 0 64 q-10 26 -34 36 q34 -34 26 -100 z" fill="#dbb088" opacity=".55"/><path d="M88 188 q-2 -86 62 -86 q64 0 62 86 q-6 -22 -22 -32 q-18 18 -42 16 q-30 -2 -38 -8 q-14 8 -22 24 z" fill="#2b2723"/><path d="M116 190 q12 9 24 0" fill="none" stroke="#3a322c" stroke-width="3" stroke-linecap="round"/><path d="M160 190 q12 9 24 0" fill="none" stroke="#3a322c" stroke-width="3" stroke-linecap="round"/><path d="M118 176 q9 -3 18 0" stroke="#33302c" stroke-width="2.5" fill="none"/><path d="M164 176 q9 -3 18 0" stroke="#33302c" stroke-width="2.5" fill="none"/><path d="M147 199 q-4 8 4 11" fill="none" stroke="#dbb088" stroke-width="2.5" stroke-linecap="round"/><path d="M134 224 q16 12 32 0" fill="none" stroke="#9a6a5a" stroke-width="4" stroke-linecap="round"/><g fill="#e79a82" opacity=".35"><ellipse cx="118" cy="212" rx="11" ry="6"/><ellipse cx="182" cy="212" rx="11" ry="6"/></g><circle cx="150" cy="334" r="28" fill="url(#ch_boku_g)"/><circle cx="150" cy="334" r="18" fill="none" stroke="#e3a94e" stroke-width="4"/><polygon points="139,340 161,340 150,323" fill="#e3a94e"/><path d="M110 96 q40 -20 80 0" fill="none" stroke="#ffe6a0" stroke-width="3" opacity=".7"/></svg>`
+};
+const CHAR_KEY = {"ぼく": "boku", "ぼく(白装束)": "boku_robe", "厚田": "atsuta", "真城局長": "kyokucho", "小松": "komatsu", "大杉": "oosugi", "茶城": "chashiro", "大庭": "ooba", "学生": "student", "教団員": "cultist"};
+let curChar=null;
+function setChar(name){
+  const key=CHAR_KEY[name];
+  if(key){
+    if(curChar!==key){ curChar=key; elChar.innerHTML=CHAR[key]||""; }
+    elChar.classList.remove("dim"); elChar.classList.add("show");
+  } else if(curChar){
+    elChar.classList.add("dim"); elChar.classList.add("show");
+  } else {
+    elChar.classList.remove("show");
+  }
+}
+
+function reset(){
+  state = { flags: JSON.parse(JSON.stringify(SCENARIO.flags)), used:{} };
+}
+
+function applyEffects(node){
+  if(node.set) for(const k in node.set) state.flags[k] = node.set[k];
+  if(node.inc) for(const k in node.inc) state.flags[k] = (state.flags[k]||0) + node.inc[k];
+}
+
+function cmp(a,op,b){
+  switch(op){
+    case "==": return a===b;
+    case "!=": return a!==b;
+    case ">=": return a>=b;
+    case "<=": return a<=b;
+    case ">":  return a>b;
+    case "<":  return a<b;
+  }
+  return false;
+}
+function evalCond(c){
+  if(!c) return true;
+  if(c.all) return c.all.every(evalCond);
+  if(c.any) return c.any.some(evalCond);
+  return cmp(state.flags[c.flag], c.op, c.value);
+}
+
+function setSpeaker(name){
+  if(name){ elSpk.textContent = name; elSpk.classList.remove("hidden"); }
+  else { elSpk.classList.add("hidden"); elSpk.textContent=""; }
+}
+
+function showDrip(on){ elDrip.classList.toggle("show", !!on); }
+
+function typeLine(line, done){
+  setSpeaker(line.speaker); setChar(line.speaker);
+  elText.classList.toggle("dialogue", !!line.speaker);
+  fullLine = line.text; typing=true; showDrip(false);
+  let i=0; elText.textContent="";
+  clearInterval(typeTimer);
+  typeTimer = setInterval(()=>{
+    i++;
+    elText.textContent = fullLine.slice(0,i);
+    if(i>=fullLine.length){ clearInterval(typeTimer); typing=false; showDrip(true); if(done) done(); }
+  }, 26);
+}
+function finishTyping(){
+  clearInterval(typeTimer); elText.textContent=fullLine; typing=false; showDrip(true);
+}
+
+function playLines(lines, onComplete){
+  mode="lines"; elMenu.hidden=true; elMenu.innerHTML="";
+  lineQueue = lines||[]; lineIdx=0;
+  const step=()=>{
+    if(lineIdx>=lineQueue.length){ onComplete(); return; }
+    const ln=lineQueue[lineIdx++];
+    typeLine(ln);
+  };
+  // store advance handler
+  stage._advance = ()=>{
+    if(typing){ finishTyping(); return; }
+    if(lineIdx>=lineQueue.length){ onComplete(); }
+    else step();
+  };
+  if(lineQueue.length===0){ onComplete(); }
+  else step();
+}
+
+function renderScene(id){
+  curScene=id; const s=SCENARIO.scenes[id];
+  elEye.textContent = s.title || elEye.textContent;
+  const _ak=SCENE_ART[id]; if(_ak) setArt(_ak);
+  if(s.type==="narrative"){
+    playLines(s.lines, ()=>goto(s.next));
+  } else if(s.type==="choice"){
+    playLines(s.lines, ()=>showChoices(s));
+  } else if(s.type==="explore"){
+    playLines(s.lines, ()=>showExplore(s));
+  } else if(s.type==="judge"){
+    const r = s.rules.find(rule=>evalCond(rule.when));
+    goto(r ? r.goto : s.default);
+  } else if(s.type==="ending"){
+    playLines(s.lines, ()=>showEnding(s));
+  }
+}
+function goto(id){ renderScene(id); }
+
+function showChoices(s){
+  mode="choices"; showDrip(false); stage._advance=null;
+  elMenu.innerHTML=""; elMenu.hidden=false;
+  s.choices.forEach(ch=>{
+    if(ch.requires && !evalCond(ch.requires)) return; // 条件未達は非表示
+    const b=document.createElement("button");
+    b.className="opt"; b.type="button";
+    b.innerHTML = esc(ch.label) + (ch.sub?`<small>${esc(ch.sub)}</small>`:"");
+    b.onclick=(e)=>{ e.stopPropagation(); applyEffects(ch); goto(ch.next); };
+    elMenu.appendChild(b);
+  });
+}
+
+function showExplore(s){
+  mode="explore"; showDrip(false); stage._advance=null;
+  elMenu.innerHTML=""; elMenu.hidden=false;
+  s.commands.forEach(cmd=>{
+    const usedKey = curScene+":"+cmd.id;
+    const used = cmd.once && state.used[usedKey];
+    const b=document.createElement("button");
+    b.className="opt"+(used?" done":""); b.type="button";
+    b.textContent=cmd.label;
+    if(!used){
+      b.onclick=(e)=>{
+        e.stopPropagation();
+        state.used[usedKey]=true;
+        applyEffects(cmd);
+        playLines(cmd.lines, ()=>showExplore(s)); // 読み終えたら探索メニューへ戻る
+      };
+    }
+    elMenu.appendChild(b);
+  });
+  const done=document.createElement("button");
+  done.className="opt finish"; done.type="button";
+  done.textContent = s.done.label;
+  done.onclick=(e)=>{ e.stopPropagation(); goto(s.done.next); };
+  elMenu.appendChild(done);
+}
+
+function showEnding(s){
+  mode="ending"; showDrip(false); stage._advance=null;
+  elEye.textContent = "終章「決着」";
+  elMenu.innerHTML=""; elMenu.hidden=false;
+  const tag=document.createElement("div");
+  tag.className="opt"; tag.style.cssText="border-left-color:var(--amber);text-align:center;color:var(--amber);font-weight:700;letter-spacing:.1em;cursor:default;";
+  tag.textContent = `END ${s.id} ── ${s.title}`;
+  elMenu.appendChild(tag);
+  const again=document.createElement("button");
+  again.className="opt finish"; again.type="button"; again.textContent="最初からもう一度";
+  again.onclick=(e)=>{ e.stopPropagation(); startGame(); };
+  elMenu.appendChild(again);
+}
+
+function esc(str){ return String(str).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+function startGame(){
+  reset(); curChar=null; elChar.classList.remove("show","dim"); elChar.innerHTML=""; elTitle.style.display="none";
+  elMenu.hidden=true; elMenu.innerHTML="";
+  renderScene(SCENARIO.meta.start);
+}
+
+/* ---- 入力（タップ／キー）---- */
+stage.addEventListener("click",(e)=>{
+  if(e.target.closest(".menu")||e.target.closest(".restart")) return;
+  if(mode==="lines" && stage._advance) stage._advance();
+});
+document.addEventListener("keydown",(e)=>{
+  if(elTitle.style.display!=="none"){ if(e.key==="Enter"||e.key===" "){ startGame(); } return; }
+  if(mode==="lines" && (e.key==="Enter"||e.key===" "||e.key==="ArrowRight")){ e.preventDefault(); if(stage._advance) stage._advance(); }
+});
+$("startBtn").onclick=startGame;
+$("restartBtn").onclick=()=>{ elTitle.style.display="flex"; };
+$("titleart").innerHTML = ART.flooded;
+</script>
+</body>
+</html>
